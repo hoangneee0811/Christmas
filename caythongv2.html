@@ -173,6 +173,40 @@
             border: none;
             background: transparent;
         }
+
+        /* Bảng Debug Santa & FPS (Phần D) */
+        #debug-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 10, 20, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 215, 0, 0.4);
+            border-radius: 12px;
+            padding: 14px 18px;
+            color: #fff3d6;
+            font-family: monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+            display: none; /* Mặc định TẮT, bấm phím D để bật/tắt */
+            min-width: 220px;
+            pointer-events: none;
+        }
+        #debug-panel .debug-title {
+            color: #ffd166;
+            font-weight: bold;
+            font-size: 13px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.25);
+            padding-bottom: 4px;
+            text-align: center;
+        }
+        #debug-panel .val {
+            color: #00ff88;
+            font-weight: bold;
+        }
     </style>
 </head>
 
@@ -202,6 +236,18 @@
         <div id="preview-zoom">Zoom: 1.00</div>
     </div>
 
+    <!-- Bảng Debug thông số Santa (Phần D: Phím D để bật/tắt) -->
+    <div id="debug-panel">
+        <div class="debug-title">🛠️ SANTA DEBUG (Phím D)</div>
+        <div>FPS: <span id="dbg-fps" class="val">60</span></div>
+        <div>Trạng thái: <span id="dbg-state" class="val">waiting</span></div>
+        <div>Hướng bay: <span id="dbg-dir" class="val">Trái ➔ Phải</span></div>
+        <div>Tiến độ bay: <span id="dbg-prog" class="val">0%</span></div>
+        <div>Quà hoạt động: <span id="dbg-gifts" class="val">0 / 15</span></div>
+        <div>Hạt hoạt động: <span id="dbg-particles" class="val">0 / 300</span></div>
+        <div>Nguồn texture: <span id="dbg-source" class="val">PNG (santa_sleigh.png)</span></div>
+    </div>
+
     <script id="vertexShader" type="x-shader/x-vertex">
         attribute float aSize;
         attribute vec3 aColor;
@@ -221,6 +267,17 @@
             float glow = (1.0 - dist * 2.0) * 0.5;
             vec3 finalColor = vColor + vec3(glow);
             gl_FragColor = vec4(finalColor, 1.0);
+        }
+    </script>
+    <script id="fragmentShaderSoft" type="x-shader/x-fragment">
+        uniform float uIntensity;
+        varying vec3 vColor;
+        void main() {
+            float dist = distance(gl_PointCoord, vec2(0.5));
+            if (dist > 0.5) discard;
+            float falloff = 1.0 - dist * 2.0;
+            float k = uIntensity * (0.35 + 0.65 * falloff);
+            gl_FragColor = vec4(vColor * k, 1.0);
         }
     </script>
 
@@ -248,23 +305,49 @@
         const textureLoader = new THREE.TextureLoader();
         textureLoader.crossOrigin = 'Anonymous';
 
+        // --- CẤU HÌNH SHADER CHỐNG CHÁY TRẮNG (VIỆC 1) ---
+        const USE_SOFT_SHADER = true;
+        const TREE_INTENSITY = 0.55;
+        const STAR_INTENSITY = 0.9;
 
-        // --- 2. TẠO CÂY THÔNG 120.000 HẠT (GIỮ NGUYÊN) ---
+
+        // --- 2. TẠO CÂY THÔNG 120.000 HẠT (RẢI HẠT ĐỀU & CÂN BẰNG MÀU) ---
+        // Cấu hình rải hạt đều theo diện tích và giảm dồn hạt ở chóp (khi false dùng code cũ)
+        const USE_UNIFORM_TREE = true;
+
         const particleCount = 120000;
         const geometry = new THREE.BufferGeometry();
         const positions = new Float32Array(particleCount * 3);
         const colors = new Float32Array(particleCount * 3);
         const sizes = new Float32Array(particleCount);
-        const colorGreen = new THREE.Color(0x006400);
-        const colorDecor = [new THREE.Color(0xFF0000), new THREE.Color(0xFFD700), new THREE.Color(0xFFFFFF)];
+
+        // Màu xanh thân cây: USE_UNIFORM_TREE dùng 0x2fb34f (xanh lá sáng tươi); false dùng 0x006400 cũ
+        const colorGreen = USE_UNIFORM_TREE ? new THREE.Color(0x2fb34f) : new THREE.Color(0x006400);
+
+        // Hạt trang trí: USE_UNIFORM_TREE chia tỉ lệ đỏ 40%, vàng 40%, trắng 20%; false chia đều 1/3
+        const colorDecor = USE_UNIFORM_TREE
+            ? [
+                new THREE.Color(0xFF0000), new THREE.Color(0xFF0000), // Đỏ 40%
+                new THREE.Color(0xFFD700), new THREE.Color(0xFFD700), // Vàng 40%
+                new THREE.Color(0xFFFFFF)                              // Trắng 20%
+              ]
+            : [new THREE.Color(0xFF0000), new THREE.Color(0xFFD700), new THREE.Color(0xFFFFFF)];
 
         for (let i = 0; i < particleCount; i++) {
             const ix = i * 3;
             const angle = i * 0.002 + Math.random() * 0.1;
-            const h = Math.random() * 40;
+
+            // Chiều cao: USE_UNIFORM_TREE giảm dồn hạt ở chóp (khoảng h > 35 vẫn giữ > 2% số hạt); false phân bố đều cũ
+            const h = USE_UNIFORM_TREE
+                ? 40 * (1 - Math.pow(Math.random(), 0.7))
+                : Math.random() * 40;
             const y = h - 20;
             const maxRadius = (40 - h) * 0.45;
-            const radius = Math.random() * maxRadius;
+
+            // Bán kính: USE_UNIFORM_TREE dùng Math.sqrt rải đều theo diện tích mặt cắt (hết cột trắng giữa); false dồn trục
+            const radius = USE_UNIFORM_TREE
+                ? Math.sqrt(Math.random()) * maxRadius
+                : Math.random() * maxRadius;
 
             positions[ix] = radius * Math.cos(angle) + (Math.random() - 0.5);
             positions[ix + 1] = y;
@@ -273,8 +356,20 @@
             let color = colorGreen;
             let size = 0.8;
             const rand = Math.random();
-            if (y > 19.5 && radius < 0.5) { color = new THREE.Color(0xffffcc); size = 3.0; }
-            else if (rand > 0.93) { color = colorDecor[Math.floor(Math.random() * colorDecor.length)]; size = 1.8; }
+
+            if (USE_UNIFORM_TREE) {
+                // Giảm tỉ lệ hạt trang trí từ 7% xuống 4% (rand > 0.96), giảm size từ 1.8 xuống 1.3
+                if (rand > 0.96) {
+                    color = colorDecor[Math.floor(Math.random() * colorDecor.length)];
+                    size = 1.3;
+                }
+            } else {
+                // Code cũ
+                if (rand > 0.93) {
+                    color = colorDecor[Math.floor(Math.random() * colorDecor.length)];
+                    size = 1.8;
+                }
+            }
 
             colors[ix] = color.r; colors[ix + 1] = color.g; colors[ix + 2] = color.b;
             sizes[i] = size;
@@ -282,14 +377,321 @@
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
         geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+        // Thân cây dùng shader mềm khi USE_SOFT_SHADER = true để chống cháy trắng; false dùng shader cũ
         const particleMaterial = new THREE.ShaderMaterial({
             vertexShader: document.getElementById('vertexShader').textContent,
-            fragmentShader: document.getElementById('fragmentShader').textContent,
-            blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
+            fragmentShader: USE_SOFT_SHADER
+                ? document.getElementById('fragmentShaderSoft').textContent
+                : document.getElementById('fragmentShader').textContent,
+            uniforms: USE_SOFT_SHADER ? { uIntensity: { value: TREE_INTENSITY } } : {},
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true
         });
         const treeParticles = new THREE.Points(geometry, particleMaterial);
         treeContainer.add(treeParticles);
 
+        // --- 2.1. NGÔI SAO RỖNG RUỘT BẰNG ĐÈN HẠT TRÊN ĐỈNH CÂY (VIỆC 2) ---
+        // Hằng số bán kính ngôi sao
+        const STAR_RADIUS = 3.4;
+        const STAR_INNER = 0.41 * STAR_RADIUS; // Bán kính trong viền ngoài (~1.394)
+        const STAR_INNER_RADIUS = 0.5 * STAR_RADIUS; // Bán kính ngoài viền trong (1.7)
+        const STAR_INNER_INNER = 0.41 * STAR_INNER_RADIUS; // Bán kính trong viền trong (~0.697)
+        // Hai chân dưới của sao nằm sát chóp cây (đỉnh cây tại y = 20): y = 19.6 + STAR_RADIUS * 0.81 (không có cuống)
+        const STAR_POS_Y = 19.6 + STAR_RADIUS * 0.81;
+
+        // 1. Tọa độ 10 đỉnh của viền ngoài và 10 đỉnh của viền trong (sao 5 cánh hướng đỉnh lên trên)
+        const starOuterVerts = [];
+        const starInnerVerts = [];
+        for (let i = 0; i < 10; i++) {
+            const angle = Math.PI / 2 - (i * Math.PI / 5);
+            const rOut = (i % 2 === 0) ? STAR_RADIUS : STAR_INNER;
+            starOuterVerts.push(new THREE.Vector2(Math.cos(angle) * rOut, Math.sin(angle) * rOut));
+
+            const rIn = (i % 2 === 0) ? STAR_INNER_RADIUS : STAR_INNER_INNER;
+            starInnerVerts.push(new THREE.Vector2(Math.cos(angle) * rIn, Math.sin(angle) * rIn));
+        }
+
+        // Mảng chứa các thuộc tính hạt (position, color, size)
+        const starPointsData = [];
+        const colOuter = new THREE.Color(0xffc83d); // Màu vàng viền ngoài
+        const colInner = new THREE.Color(0xffd966); // Màu vàng nhạt viền trong
+        const colRib = new THREE.Color(0xe6a800);   // Màu vàng đậm cho nan nối
+        const colCenter = new THREE.Color(0xfff3c0);// Màu kem cho sao nhỏ ở tâm
+        const colTip = new THREE.Color(0xfff8dc);   // Màu trắng kem sáng cho 5 mũi sao
+
+        // A. Viền ngoài: nội suy dọc 10 cạnh, bước nhảy ~0.22 - 0.25 thế giới, màu #ffc83d, size 0.9, z in [-0.25, 0.25]
+        for (let i = 0; i < 10; i++) {
+            const vA = starOuterVerts[i];
+            const vB = starOuterVerts[(i + 1) % 10];
+            const segDist = vA.distanceTo(vB);
+            const steps = Math.max(1, Math.round(segDist / 0.235));
+            for (let s = 0; s < steps; s++) {
+                const t = s / steps;
+                starPointsData.push({
+                    x: (1 - t) * vA.x + t * vB.x,
+                    y: (1 - t) * vA.y + t * vB.y,
+                    z: (Math.random() - 0.5) * 0.5,
+                    color: colOuter,
+                    size: 0.9
+                });
+            }
+        }
+
+        // B. Viền trong: sao 5 cánh đồng tâm, nội suy dọc 10 cạnh, màu #ffd966, size 0.8, z in [-0.25, 0.25]
+        for (let i = 0; i < 10; i++) {
+            const vA = starInnerVerts[i];
+            const vB = starInnerVerts[(i + 1) % 10];
+            const segDist = vA.distanceTo(vB);
+            const steps = Math.max(1, Math.round(segDist / 0.235));
+            for (let s = 0; s < steps; s++) {
+                const t = s / steps;
+                starPointsData.push({
+                    x: (1 - t) * vA.x + t * vB.x,
+                    y: (1 - t) * vA.y + t * vB.y,
+                    z: (Math.random() - 0.5) * 0.5,
+                    color: colInner,
+                    size: 0.8
+                });
+            }
+        }
+
+        // C. 5 nan nối mũi sao trong ra mũi sao ngoài, màu #e6a800, size 0.7, z in [-0.25, 0.25]
+        for (let k = 0; k < 5; k++) {
+            const tipIdx = k * 2;
+            const pIn = starInnerVerts[tipIdx];
+            const pOut = starOuterVerts[tipIdx];
+            const segDist = pOut.distanceTo(pIn);
+            const steps = Math.max(1, Math.round(segDist / 0.235));
+            // Bỏ s = 0 và s = steps để tránh trùng lặp đỉnh viền
+            for (let s = 1; s < steps; s++) {
+                const t = s / steps;
+                starPointsData.push({
+                    x: (1 - t) * pIn.x + t * pOut.x,
+                    y: (1 - t) * pIn.y + t * pOut.y,
+                    z: (Math.random() - 0.5) * 0.5,
+                    color: colRib,
+                    size: 0.7
+                });
+            }
+        }
+
+        // D. Sao nhỏ đặc ở tâm: khoảng 25 hạt tập trung gần tâm, màu #fff3c0, size 1.0, z in [-0.25, 0.25]
+        for (let i = 0; i < 25; i++) {
+            const r = Math.sqrt(Math.random()) * 0.42;
+            const theta = Math.random() * Math.PI * 2;
+            starPointsData.push({
+                x: Math.cos(theta) * r,
+                y: Math.sin(theta) * r,
+                z: (Math.random() - 0.5) * 0.5,
+                color: colCenter,
+                size: 1.0
+            });
+        }
+
+        // E. Ở 5 mũi sao ngoài mỗi mũi thêm 4 hạt sáng hơn, màu #fff8dc, size 1.5, z in [-0.25, 0.25]
+        for (let k = 0; k < 5; k++) {
+            const tip = starOuterVerts[k * 2];
+            for (let j = 0; j < 4; j++) {
+                const r = Math.random() * 0.12;
+                const theta = Math.random() * Math.PI * 2;
+                starPointsData.push({
+                    x: tip.x + Math.cos(theta) * r,
+                    y: tip.y + Math.sin(theta) * r,
+                    z: (Math.random() - 0.5) * 0.5,
+                    color: colTip,
+                    size: 1.5
+                });
+            }
+        }
+
+        // 2. Đưa dữ liệu vào BufferGeometry
+        const starGeom = new THREE.BufferGeometry();
+        const totalStarParticles = starPointsData.length;
+        const sPositions = new Float32Array(totalStarParticles * 3);
+        const sColors = new Float32Array(totalStarParticles * 3);
+        const sSizes = new Float32Array(totalStarParticles);
+
+        for (let i = 0; i < totalStarParticles; i++) {
+            const pt = starPointsData[i];
+            const ix = i * 3;
+            sPositions[ix] = pt.x;
+            sPositions[ix + 1] = pt.y;
+            sPositions[ix + 2] = pt.z;
+
+            sColors[ix] = pt.color.r;
+            sColors[ix + 1] = pt.color.g;
+            sColors[ix + 2] = pt.color.b;
+
+            sSizes[i] = pt.size;
+        }
+
+        starGeom.setAttribute('position', new THREE.BufferAttribute(sPositions, 3));
+        starGeom.setAttribute('aColor', new THREE.BufferAttribute(sColors, 3));
+        starGeom.setAttribute('aSize', new THREE.BufferAttribute(sSizes, 1));
+
+        // 3. ShaderMaterial RIÊNG cho sao (dùng vertexShader, fragmentShaderSoft, uIntensity = STAR_INTENSITY)
+        const starParticleMaterial = new THREE.ShaderMaterial({
+            vertexShader: document.getElementById('vertexShader').textContent,
+            fragmentShader: document.getElementById('fragmentShaderSoft').textContent,
+            uniforms: {
+                uIntensity: { value: STAR_INTENSITY }
+            },
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true
+        });
+
+        const starPoints = new THREE.Points(starGeom, starParticleMaterial);
+        starPoints.position.set(0, STAR_POS_Y, 0); // Hai chân dưới đặt sát chóp cây (y = 20)
+        starPoints.renderOrder = 10;
+        treeContainer.add(starPoints);
+
+        // 4. Ánh sáng nhẹ: Quầng sáng Sprite radial gradient vàng ấm (alpha về ĐÚNG 0 ở mép)
+        function createStarGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            grad.addColorStop(0, 'rgba(255, 235, 175, 0.85)'); // Vàng ấm ở tâm
+            grad.addColorStop(0.3, 'rgba(255, 195, 80, 0.45)');
+            grad.addColorStop(0.65, 'rgba(255, 150, 30, 0.12)');
+            grad.addColorStop(1, 'rgba(255, 130, 0, 0.0)');   // Về ĐÚNG alpha 0 ở mép
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const starGlowTex = createStarGlowTexture();
+        const starGlowMat = new THREE.SpriteMaterial({
+            map: starGlowTex,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.27 // Dao động 0.22 đến 0.32
+        });
+        const starGlowSprite = new THREE.Sprite(starGlowMat);
+        const glowSize = (STAR_RADIUS * 2.0) * 2.2; // Kích thước khoảng 2.2 lần đường kính sao
+        starGlowSprite.scale.set(glowSize, glowSize, 1.0);
+        starGlowSprite.position.set(0, STAR_POS_Y, 0); // Cùng tâm với sao
+        starGlowSprite.renderOrder = 9;
+        treeContainer.add(starGlowSprite);
+
+        // 5. Lóe sáng: tia lóe 4 cánh mảnh trắng kem, Additive, sáng rồi tắt trong 0.4s tại mũi sao ngẫu nhiên
+        function createSmallFlareTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const cx = 32, cy = 32;
+
+            function drawSpike(len, w) {
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - len);
+                ctx.lineTo(cx + w, cy);
+                ctx.lineTo(cx, cy + len);
+                ctx.lineTo(cx - w, cy);
+                ctx.closePath();
+                const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, len);
+                g.addColorStop(0, 'rgba(255, 255, 255, 1.0)');     // Trắng kem
+                g.addColorStop(0.35, 'rgba(255, 250, 225, 0.75)');
+                g.addColorStop(1, 'rgba(255, 240, 185, 0.0)');
+                ctx.fillStyle = g;
+                ctx.fill();
+            }
+            drawSpike(24, 3.0);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(Math.PI / 2);
+            ctx.translate(-cx, -cy);
+            drawSpike(24, 3.0);
+            ctx.restore();
+
+            const centerG = ctx.createRadialGradient(cx, cy, 0, cx, cy, 5);
+            centerG.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+            centerG.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+            ctx.fillStyle = centerG;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const flareTex = createSmallFlareTexture();
+        const flareMat = new THREE.SpriteMaterial({
+            map: flareTex,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.0
+        });
+        const flareSprite = new THREE.Sprite(flareMat);
+        flareSprite.scale.set(1.4, 1.4, 1.0);
+        flareSprite.renderOrder = 11;
+        flareSprite.visible = false;
+        starPoints.add(flareSprite); // Thêm làm con của starPoints để xoay cùng sao
+
+        // 5 mũi sao ngoài (đỉnh chẵn: 0, 2, 4, 6, 8)
+        const starTipCoords = [
+            starOuterVerts[0],
+            starOuterVerts[2],
+            starOuterVerts[4],
+            starOuterVerts[6],
+            starOuterVerts[8]
+        ];
+
+        let starAnimTime = 0;
+        let flareTimer = 2.0 + Math.random() * 2.0; // Mỗi 2 đến 4 giây một lần (ngẫu nhiên)
+        let flareAnimTime = 0;
+        const FLARE_DURATION = 0.4; // Sáng lên rồi tắt trong 0.4 giây
+        let isFlaring = false;
+
+        function animateTreeStar(delta) {
+            starAnimTime += delta;
+
+            // Luôn hướng mặt về camera: triệt tiêu góc xoay Y của treeContainer
+            starPoints.rotation.y = -treeContainer.rotation.y;
+            // Lắc nhẹ rotation.z = Math.sin(t * 1.2) * 0.05
+            starPoints.rotation.z = Math.sin(starAnimTime * 1.2) * 0.05;
+
+            // Nhấp nháy toàn sao theo uIntensity: uIntensity = STAR_INTENSITY * (1.0 + Math.sin(t * 2.4) * 0.12)
+            starParticleMaterial.uniforms.uIntensity.value = STAR_INTENSITY * (1.0 + Math.sin(starAnimTime * 2.4) * 0.12);
+
+            // Quầng sáng: opacity dao động 0.22 đến 0.32 theo sin (0.27 ± 0.05)
+            starGlowMat.opacity = 0.27 + Math.sin(starAnimTime * 2.0) * 0.05;
+
+            // Lóe sáng 4 cánh tại một mũi sao ngẫu nhiên mỗi 2 đến 4 giây (kéo dài 0.4 giây)
+            if (!isFlaring) {
+                flareTimer -= delta;
+                if (flareTimer <= 0) {
+                    isFlaring = true;
+                    flareAnimTime = 0;
+                    const tip = starTipCoords[Math.floor(Math.random() * starTipCoords.length)];
+                    flareSprite.position.set(
+                        tip.x + (Math.random() - 0.5) * 0.1,
+                        tip.y + (Math.random() - 0.5) * 0.1,
+                        0.2
+                    );
+                    flareMat.rotation = Math.random() * Math.PI;
+                    flareSprite.visible = true;
+                }
+            } else {
+                flareAnimTime += delta;
+                const progress = flareAnimTime / FLARE_DURATION;
+                if (progress >= 1.0) {
+                    isFlaring = false;
+                    flareSprite.visible = false;
+                    flareTimer = 2.0 + Math.random() * 2.0; // Lên lịch lần lóe sáng tiếp theo
+                } else {
+                    const alpha = Math.sin(progress * Math.PI); // Sáng dần rồi tắt theo hình sin
+                    flareMat.opacity = alpha * 0.9;
+                    const curSize = 1.1 + alpha * 0.4;
+                    flareSprite.scale.set(curSize, curSize, 1.0);
+                }
+            }
+        }
 
         // --- 3. TẠO BỘ TRANG TRÍ (UPDATE: ĐA DẠNG & PHÂN BỐ ĐỀU) ---
         const decorGroup = new THREE.Group();
@@ -316,11 +718,12 @@
                 // 1. Góc xoay: Chia đều 360 độ, thêm chút nhiễu nhẹ
                 const angle = (index / count) * Math.PI * 2 + (Math.random() * 0.4 - 0.2);
 
-                // 2. Chiều cao (h): Chia đều từ dưới lên trên (từ -12 đến 16)
-                const minH = -12; const maxH = 16;
+                // 2. Chiều cao (h): Chia đều từ dưới lên trên (từ -12 đến 14, đảm bảo đỉnh ảnh h+3 <= 17.5)
+                const minH = -12; const maxH = 14;
                 let h = minH + ((maxH - minH) / (count - 1)) * index;
-                // Thêm chút nhiễu độ cao cho tự nhiên
-                h += (Math.random() - 0.5) * 2.5;
+                // Thêm chút nhiễu độ cao cho tự nhiên nhưng khống chế không che chóp cây
+                h += (Math.random() - 0.5) * 1.5;
+                if (h > 14.5) h = 14.5; // Đỉnh ảnh (h + 3) luôn <= 17.5
 
                 // 3. Bán kính: Tính theo độ cao h để ảnh nằm trong tán cây
                 // Công thức bán kính cây tại độ cao h (h từ -20 đến 20)
@@ -341,7 +744,7 @@
                 const iconMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, color: colorTint });
                 for (let i = 0; i < count; i++) {
                     const iconMesh = new THREE.Mesh(iconGeo, iconMat);
-                    const h = Math.random() * 35 - 15;
+                    let h = Math.random() * 31 - 15; if (h > 16.5) h = 16.5; // Khống chế y <= 17.5
                     const rAtH = (20 - (h + 15)) / 40 * 18;
                     const angle = Math.random() * Math.PI * 2;
                     const radius = rAtH * (0.7 + Math.random() * 0.25);
@@ -365,7 +768,7 @@
 
                     // phân bố đều theo chiều cao
                     const t = i / count;
-                    const h = -14 + t * 28;
+                    let h = -14 + t * 28; if (h > 17.0) h = 17.0; // Khống chế y <= 17.5
 
                     // bán kính cây tại độ cao h
                     const r = (20 - h) * 0.45 * 0.9;
@@ -555,8 +958,13 @@
         }
 
 
-        // --- 4.1. HỆ THỐNG SANTA BAY & THẢ QUÀ (HIỆU ỨNG NỀN) ---
-        // Độ sâu Z phía sau cây thông (khoảng 25 đơn vị xa camera hơn cây)
+        // --- 4.1. HỆ THỐNG SANTA BAY & THẢ QUÀ (HIỆU ỨNG NỀN CAO CẤP) ---
+        // PHẦN B: Hằng số cấu hình & Tỉ lệ offset phía sau xe (đọc từ hình ảnh thực tế)
+        const USE_PNG_SLEIGH = true; // Đặt false để ép dùng bộ texture canvas dự phòng
+        const TAIL_OFFSET = 0.48;    // Đuôi xe trượt tuyết ở phía sau xe (~48% chiều rộng tính từ tâm)
+        const GIFT_DROP_OFFSET = 0.28; // Túi quà phía sau xe (~28% chiều rộng tính từ tâm)
+
+        // Độ sâu Z phía sau cây thông
         const SANTA_Z = -25;
         const FLIGHT_DURATION = 6.0; // 1 lượt bay kéo dài 6 giây
 
@@ -564,259 +972,364 @@
         let visibleHeight = 86.6;
         let visibleWidth = 100;
         let santaWidth = 20;
-        let santaHeight = 20 * (192 / 512);
+        let santaAspect = 1440 / 581; // Tỉ lệ thực tế của ảnh PNG Santa 2 tuần lộc (~2.48)
+        let santaHeight = 20 / santaAspect;
         let giftSize = 3.5;
 
-        // Hàm tạo 2 texture xe Santa (512x192) bằng Canvas 2D: bản hướng phải và bản lật gương hướng trái
+        // BỘ TEXTURE DỰ PHÒNG: Vẽ bằng Canvas 2D (giữ nguyên làm phương án dự phòng khi ảnh lỗi hoặc USE_PNG_SLEIGH = false)
         function createSleighTextures() {
-            // 1. Canvas gốc: xe và tuần lộc hướng sang phải (dùng khi bay trái -> phải)
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 192;
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, 512, 192);
+            const sleighFramesRight = [];
+            const sleighFramesLeft = [];
 
-            // Viền phát sáng nổi bật trên nền đen
-            ctx.shadowColor = '#ffd166';
-            ctx.shadowBlur = 8;
+            for (let frame = 0; frame < 3; frame++) {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 192;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, 512, 192);
 
-            // 1.1. Xe trượt tuyết (Sleigh)
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 5;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(40, 150);
-            ctx.lineTo(160, 150);
-            ctx.quadraticCurveTo(185, 150, 190, 125); // mũi vểnh
-            ctx.stroke();
+                // Viền phát sáng nổi bật trên nền đen
+                ctx.shadowColor = '#ffd166';
+                ctx.shadowBlur = 8;
 
-            // Chân đỡ xe
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(70, 150); ctx.lineTo(80, 130);
-            ctx.moveTo(130, 150); ctx.lineTo(135, 130);
-            ctx.stroke();
-
-            // Thùng xe trượt đỏ
-            ctx.fillStyle = '#ff4d4d';
-            ctx.beginPath();
-            ctx.moveTo(50, 100);
-            ctx.quadraticCurveTo(45, 130, 75, 130);
-            ctx.lineTo(150, 130);
-            ctx.quadraticCurveTo(175, 130, 175, 110);
-            ctx.quadraticCurveTo(155, 115, 140, 105);
-            ctx.quadraticCurveTo(100, 115, 50, 100);
-            ctx.closePath();
-            ctx.fill();
-
-            // Viền vàng trang trí xe
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            // Túi quà phía sau xe
-            ctx.fillStyle = '#ffd166';
-            ctx.beginPath();
-            ctx.arc(75, 95, 22, 0, Math.PI * 2);
-            ctx.fill();
-            // Nơ túi quà đỏ
-            ctx.fillStyle = '#ff4d4d';
-            ctx.beginPath();
-            ctx.arc(75, 72, 6, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Ông già Noel (Santa)
-            // Thân áo đỏ
-            ctx.fillStyle = '#ff4d4d';
-            ctx.beginPath();
-            ctx.arc(120, 95, 20, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Thắt lưng đen & khóa vàng
-            ctx.fillStyle = '#222222';
-            ctx.fillRect(104, 95, 32, 6);
-            ctx.fillStyle = '#ffd166';
-            ctx.fillRect(116, 94, 8, 8);
-
-            // Khuôn mặt hồng kem
-            ctx.fillStyle = '#ffe0bd';
-            ctx.beginPath();
-            ctx.arc(125, 75, 11, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Bộ râu trắng kem mềm mại
-            ctx.fillStyle = '#fff3d6';
-            ctx.beginPath();
-            ctx.moveTo(120, 75);
-            ctx.quadraticCurveTo(138, 78, 138, 92);
-            ctx.quadraticCurveTo(126, 104, 116, 92);
-            ctx.closePath();
-            ctx.fill();
-
-            // Mũ Noel đỏ
-            ctx.fillStyle = '#ff4d4d';
-            ctx.beginPath();
-            ctx.moveTo(116, 70);
-            ctx.lineTo(135, 70);
-            ctx.lineTo(105, 52);
-            ctx.closePath();
-            ctx.fill();
-            // Viền mũ trắng kem
-            ctx.fillStyle = '#fff3d6';
-            ctx.fillRect(114, 68, 23, 5);
-            // Quả bông mũ
-            ctx.beginPath();
-            ctx.arc(104, 52, 6, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Cánh tay Santa cầm dây cương
-            ctx.strokeStyle = '#ff4d4d';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(125, 95);
-            ctx.lineTo(145, 92);
-            ctx.stroke();
-
-            // Dây cương kéo tuần lộc
-            ctx.strokeStyle = '#ffd166';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(145, 92);
-            ctx.quadraticCurveTo(200, 110, 270, 95);
-            ctx.quadraticCurveTo(340, 105, 410, 85);
-            ctx.stroke();
-
-            // Hàm vẽ tuần lộc đang phi nước đại
-            function drawReindeer(cx, cy, isRudolph) {
-                ctx.save();
-                ctx.translate(cx, cy);
-
-                // Thân tuần lộc (màu vàng ấm)
-                ctx.fillStyle = '#ffd166';
+                // 1. Xe trượt tuyết (Sleigh)
+                ctx.strokeStyle = '#ffd166';
+                ctx.lineWidth = 5;
+                ctx.lineCap = 'round';
                 ctx.beginPath();
-                ctx.ellipse(0, 0, 32, 16, -0.15, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.moveTo(40, 150);
+                ctx.lineTo(160, 150);
+                ctx.quadraticCurveTo(185, 150, 190, 125); // mũi vểnh
+                ctx.stroke();
 
-                // Đuôi vểnh
+                // Chân đỡ xe
+                ctx.lineWidth = 3;
                 ctx.beginPath();
-                ctx.moveTo(-30, -5);
-                ctx.lineTo(-40, -14);
-                ctx.lineTo(-28, 2);
-                ctx.fill();
+                ctx.moveTo(70, 150); ctx.lineTo(80, 130);
+                ctx.moveTo(130, 150); ctx.lineTo(135, 130);
+                ctx.stroke();
 
-                // Cổ & đầu vươn tới trước
+                // Thùng xe trượt đỏ
+                ctx.fillStyle = '#ff4d4d';
                 ctx.beginPath();
-                ctx.moveTo(18, -6);
-                ctx.lineTo(36, -26);
-                ctx.lineTo(54, -20);
-                ctx.lineTo(46, -6);
-                ctx.lineTo(24, 8);
+                ctx.moveTo(50, 100);
+                ctx.quadraticCurveTo(45, 130, 75, 130);
+                ctx.lineTo(150, 130);
+                ctx.quadraticCurveTo(175, 130, 175, 110);
+                ctx.quadraticCurveTo(155, 115, 140, 105);
+                ctx.quadraticCurveTo(100, 115, 50, 100);
                 ctx.closePath();
                 ctx.fill();
 
-                // Tai
+                // Viền vàng trang trí xe
+                ctx.strokeStyle = '#ffd166';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Túi quà phía sau xe
+                ctx.fillStyle = '#ffd166';
                 ctx.beginPath();
-                ctx.ellipse(30, -28, 7, 3, -0.6, 0, Math.PI * 2);
+                ctx.arc(75, 95, 22, 0, Math.PI * 2);
+                ctx.fill();
+                // Nơ túi quà đỏ
+                ctx.fillStyle = '#ff4d4d';
+                ctx.beginPath();
+                ctx.arc(75, 72, 6, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Sừng tuần lộc (màu trắng kem)
-                ctx.strokeStyle = '#fff3d6';
-                ctx.lineWidth = 3;
+                // Ông già Noel (Santa)
+                ctx.fillStyle = '#ff4d4d';
                 ctx.beginPath();
-                ctx.moveTo(34, -26);
-                ctx.lineTo(38, -48);
-                ctx.lineTo(48, -56);
-                ctx.moveTo(38, -42);
-                ctx.lineTo(30, -52);
-                ctx.moveTo(38, -36);
-                ctx.lineTo(46, -42);
+                ctx.arc(120, 95, 20, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Thắt lưng đen & khóa vàng
+                ctx.fillStyle = '#222222';
+                ctx.fillRect(104, 95, 32, 6);
+                ctx.fillStyle = '#ffd166';
+                ctx.fillRect(116, 94, 8, 8);
+
+                // Khuôn mặt hồng kem
+                ctx.fillStyle = '#ffe0bd';
+                ctx.beginPath();
+                ctx.arc(125, 75, 11, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Bộ râu trắng kem mềm mại
+                ctx.fillStyle = '#fff3d6';
+                ctx.beginPath();
+                ctx.moveTo(120, 75);
+                ctx.quadraticCurveTo(138, 78, 138, 92);
+                ctx.quadraticCurveTo(126, 104, 116, 92);
+                ctx.closePath();
+                ctx.fill();
+
+                // Mũ Noel đỏ
+                ctx.fillStyle = '#ff4d4d';
+                ctx.beginPath();
+                ctx.moveTo(116, 70);
+                ctx.lineTo(135, 70);
+                ctx.lineTo(105, 52);
+                ctx.closePath();
+                ctx.fill();
+                // Viền mũ trắng kem
+                ctx.fillStyle = '#fff3d6';
+                ctx.fillRect(114, 68, 23, 5);
+                // Quả bông mũ
+                ctx.beginPath();
+                ctx.arc(104, 52, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cánh tay Santa cầm dây cương
+                ctx.strokeStyle = '#ff4d4d';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(125, 95);
+                ctx.lineTo(145, 92);
                 ctx.stroke();
 
-                // Chân trước phi tới
+                // Dây cương kéo tuần lộc
                 ctx.strokeStyle = '#ffd166';
-                ctx.lineWidth = 4;
+                ctx.lineWidth = 2;
                 ctx.beginPath();
-                ctx.moveTo(20, 8);
-                ctx.lineTo(38, 26);
-                ctx.lineTo(56, 24);
+                ctx.moveTo(145, 92);
+                ctx.quadraticCurveTo(200, 110, 270, 95);
+                ctx.quadraticCurveTo(340, 105, 410, 85);
                 ctx.stroke();
 
-                ctx.beginPath();
-                ctx.moveTo(14, 8);
-                ctx.lineTo(28, 30);
-                ctx.lineTo(44, 38);
-                ctx.stroke();
+                // Hàm vẽ tuần lộc với chân chuyển động theo 3 khung hình (0: sải dài, 1: gom lại, 2: sải ngược)
+                function drawReindeer(cx, cy, isRudolph, legFrame) {
+                    ctx.save();
+                    ctx.translate(cx, cy);
 
-                // Chân sau duỗi về sau
-                ctx.beginPath();
-                ctx.moveTo(-18, 6);
-                ctx.lineTo(-38, 24);
-                ctx.lineTo(-52, 36);
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.moveTo(-24, 6);
-                ctx.lineTo(-44, 18);
-                ctx.lineTo(-60, 26);
-                ctx.stroke();
-
-                // Mũi (Rudolph dẫn đầu có mũi đỏ phát sáng)
-                if (isRudolph) {
-                    ctx.shadowColor = '#ff3333';
-                    ctx.shadowBlur = 12;
-                    ctx.fillStyle = '#ff3333';
+                    // Thân tuần lộc (màu vàng ấm)
+                    ctx.fillStyle = '#ffd166';
                     ctx.beginPath();
-                    ctx.arc(55, -20, 5.5, 0, Math.PI * 2);
+                    ctx.ellipse(0, 0, 32, 16, -0.15, 0, Math.PI * 2);
                     ctx.fill();
-                } else {
-                    ctx.fillStyle = '#222222';
+
+                    // Đuôi vểnh
                     ctx.beginPath();
-                    ctx.arc(54, -20, 3, 0, Math.PI * 2);
+                    ctx.moveTo(-30, -5);
+                    ctx.lineTo(-40, -14);
+                    ctx.lineTo(-28, 2);
                     ctx.fill();
+
+                    // Cổ & đầu vươn tới trước
+                    ctx.beginPath();
+                    ctx.moveTo(18, -6);
+                    ctx.lineTo(36, -26);
+                    ctx.lineTo(54, -20);
+                    ctx.lineTo(46, -6);
+                    ctx.lineTo(24, 8);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Tai
+                    ctx.beginPath();
+                    ctx.ellipse(30, -28, 7, 3, -0.6, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Sừng tuần lộc (màu trắng kem)
+                    ctx.strokeStyle = '#fff3d6';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(34, -26);
+                    ctx.lineTo(38, -48);
+                    ctx.lineTo(48, -56);
+                    ctx.moveTo(38, -42);
+                    ctx.lineTo(30, -52);
+                    ctx.moveTo(38, -36);
+                    ctx.lineTo(46, -42);
+                    ctx.stroke();
+
+                    // 4 chân tuần lộc theo 3 khung hình chạy thật (phi nước đại)
+                    ctx.strokeStyle = '#ffd166';
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = 'round';
+
+                    if (legFrame === 0) {
+                        // Khung A: chân sải dài ra trước & sau
+                        ctx.beginPath();
+                        ctx.moveTo(18, 12); ctx.lineTo(38, 26); ctx.lineTo(52, 22);
+                        ctx.moveTo(10, 12); ctx.lineTo(26, 30); ctx.lineTo(40, 32);
+                        ctx.moveTo(-16, 10); ctx.lineTo(-38, 24); ctx.lineTo(-50, 38);
+                        ctx.moveTo(-24, 8); ctx.lineTo(-42, 16); ctx.lineTo(-58, 26);
+                        ctx.stroke();
+                    } else if (legFrame === 1) {
+                        // Khung B: chân co gập gom lại dưới bụng
+                        ctx.beginPath();
+                        ctx.moveTo(18, 12); ctx.lineTo(26, 26); ctx.lineTo(16, 38);
+                        ctx.moveTo(10, 12); ctx.lineTo(18, 24); ctx.lineTo(8, 34);
+                        ctx.moveTo(-16, 10); ctx.lineTo(-12, 26); ctx.lineTo(-4, 38);
+                        ctx.moveTo(-24, 8); ctx.lineTo(-18, 22); ctx.lineTo(-10, 32);
+                        ctx.stroke();
+                    } else {
+                        // Khung C: chân sải ngược (chân trước cắm xuống, chân sau duỗi thẳng)
+                        ctx.beginPath();
+                        ctx.moveTo(18, 12); ctx.lineTo(24, 28); ctx.lineTo(28, 42);
+                        ctx.moveTo(10, 12); ctx.lineTo(14, 24); ctx.lineTo(22, 38);
+                        ctx.moveTo(-16, 10); ctx.lineTo(-32, 22); ctx.lineTo(-44, 32);
+                        ctx.moveTo(-24, 8); ctx.lineTo(-38, 18); ctx.lineTo(-50, 24);
+                        ctx.stroke();
+                    }
+
+                    // Mũi tuần lộc (Rudolph mũi đỏ phát sáng dẫn đầu)
+                    if (isRudolph) {
+                        ctx.fillStyle = '#ff3333';
+                        ctx.shadowColor = '#ff3333';
+                        ctx.shadowBlur = 15;
+                        ctx.beginPath();
+                        ctx.arc(55, -20, 6, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.shadowColor = '#ffd166';
+                        ctx.shadowBlur = 8;
+                    } else {
+                        ctx.fillStyle = '#ffd166';
+                        ctx.beginPath();
+                        ctx.arc(55, -20, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    ctx.restore();
                 }
 
-                ctx.restore();
+                // Vẽ 2 chú tuần lộc
+                drawReindeer(290, 100, false, frame);
+                drawReindeer(425, 90, true, frame); // Rudolph dẫn đầu
+
+                const texRight = new THREE.CanvasTexture(canvas);
+                texRight.needsUpdate = true;
+                sleighFramesRight.push(texRight);
+
+                // Bản lật gương ngang hướng sang trái
+                const canvasFlip = document.createElement('canvas');
+                canvasFlip.width = 512;
+                canvasFlip.height = 192;
+                const ctxFlip = canvasFlip.getContext('2d');
+                ctxFlip.translate(512, 0);
+                ctxFlip.scale(-1, 1);
+                ctxFlip.drawImage(canvas, 0, 0);
+
+                const texLeft = new THREE.CanvasTexture(canvasFlip);
+                texLeft.needsUpdate = true;
+                sleighFramesLeft.push(texLeft);
             }
 
-            // Vẽ 2 con tuần lộc
-            drawReindeer(290, 100, false);
-            drawReindeer(425, 90, true); // Rudolph
-
-            const sleighTexRight = new THREE.CanvasTexture(canvas);
-            sleighTexRight.needsUpdate = true;
-
-            // 1.2. Canvas lật gương ngang (dùng khi bay phải -> trái)
-            const canvasFlip = document.createElement('canvas');
-            canvasFlip.width = 512;
-            canvasFlip.height = 192;
-            const ctxFlip = canvasFlip.getContext('2d');
-            ctxFlip.translate(512, 0);
-            ctxFlip.scale(-1, 1);
-            ctxFlip.drawImage(canvas, 0, 0);
-
-            const sleighTexLeft = new THREE.CanvasTexture(canvasFlip);
-            sleighTexLeft.needsUpdate = true;
-
-            return { sleighTexRight, sleighTexLeft };
+            return { sleighFramesRight, sleighFramesLeft };
         }
 
-        // Tạo 2 texture xe tuần lộc (phải và trái)
-        const { sleighTexRight, sleighTexLeft } = createSleighTextures();
+        const { sleighFramesRight, sleighFramesLeft } = createSleighTextures();
+        const FRAME_SEQ = [0, 1, 2, 1]; // Chu kỳ chân tuần lộc canvas: A -> B -> C -> B
 
-        // Tạo Sprite xe Santa và đưa trực tiếp vào scene (phía sau cây)
+        // Biến lưu trữ texture PNG
+        let pngSleighTexRight = null;
+        let pngSleighTexLeft = null;
+        let isPngLoaded = false;
+
+        // Tạo Sprite xe Santa
         const santaMaterial = new THREE.SpriteMaterial({
-            map: sleighTexRight,
+            map: sleighFramesRight[0],
             transparent: true,
             depthWrite: false,
             fog: false
         });
         const santaSprite = new THREE.Sprite(santaMaterial);
-        santaSprite.renderOrder = -1;
+        santaSprite.renderOrder = -10;
         santaSprite.visible = false;
         scene.add(santaSprite);
 
-        // Tạo trước 5 biến thể texture hộp quà (64x64) dùng Canvas 2D
-        function createGiftTextures() {
+        // PHẦN B: Tải ảnh PNG Santa chất lượng cao bằng THREE.TextureLoader (tương thích cả HTTP localhost và file://)
+        if (USE_PNG_SLEIGH) {
+            const pngLoader = new THREE.TextureLoader();
+            pngLoader.load(
+                'santa_sleigh.png',
+                function (loadedTex) {
+                    const img = loadedTex.image;
+                    const w = img.naturalWidth || img.width;
+                    const h = img.naturalHeight || img.height;
+                    if (!w || !h) return;
+
+                    santaAspect = w / h; // Cập nhật tỉ lệ thực tế từ ảnh (1440/581 ~ 2.48)
+                    const maxAniso = renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 8;
+
+                    // 1. Texture xuôi (Right - đầu tuần lộc hướng phải)
+                    pngSleighTexRight = loadedTex;
+                    pngSleighTexRight.minFilter = THREE.LinearFilter;
+                    pngSleighTexRight.generateMipmaps = false;
+                    pngSleighTexRight.anisotropy = maxAniso;
+                    if (renderer.outputEncoding) {
+                        pngSleighTexRight.encoding = renderer.outputEncoding;
+                    }
+                    pngSleighTexRight.needsUpdate = true;
+
+                    // 2. Texture lật gương ngang bằng Canvas 2D (Left - dùng khi bay phải -> trái)
+                    const flipCanvas = document.createElement('canvas');
+                    flipCanvas.width = w;
+                    flipCanvas.height = h;
+                    const fctx = flipCanvas.getContext('2d');
+                    fctx.translate(w, 0);
+                    fctx.scale(-1, 1);
+                    fctx.drawImage(img, 0, 0);
+
+                    pngSleighTexLeft = new THREE.CanvasTexture(flipCanvas);
+                    pngSleighTexLeft.minFilter = THREE.LinearFilter;
+                    pngSleighTexLeft.generateMipmaps = false;
+                    pngSleighTexLeft.anisotropy = maxAniso;
+                    if (renderer.outputEncoding) {
+                        pngSleighTexLeft.encoding = renderer.outputEncoding;
+                    }
+                    pngSleighTexLeft.needsUpdate = true;
+
+                    isPngLoaded = true;
+
+                    // Cập nhật ngay texture và kích thước cho sprite xe Santa
+                    santaMaterial.map = (santaDirection === 1) ? pngSleighTexRight : pngSleighTexLeft;
+                    santaMaterial.needsUpdate = true;
+                    updateSantaSize();
+                    console.log("🎅 Đã tải thành công ảnh Santa PNG:", w, "x", h, "Aspect:", santaAspect.toFixed(2));
+                },
+                undefined,
+                function (err) {
+                    console.warn("⚠️ Không thể tải santa_sleigh.png, tự động dùng bộ texture canvas dự phòng:", err);
+                    isPngLoaded = false;
+                }
+            );
+        }
+
+        // PHẦN C: Sửa quầng sáng đục (Warm Glow Halo Sprite) - ánh vàng ấm mờ ảo, không mảng nâu đục
+        function createGlowTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            // Bán kính 128px: tâm vàng ấm sáng, giảm dần và về đúng alpha 0 ở mép
+            const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+            grad.addColorStop(0.0, 'rgba(255, 220, 130, 0.9)');
+            grad.addColorStop(0.4, 'rgba(255, 190, 90, 0.3)');
+            grad.addColorStop(1.0, 'rgba(255, 190, 90, 0.0)'); // Về đúng 0 ở mép để không lộ viền
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 256);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+
+        const glowMaterial = new THREE.SpriteMaterial({
+            map: createGlowTexture(),
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            opacity: 0.22, // Opacity chuẩn 0.22 theo Phần C
+            fog: false
+        });
+        const glowSprite = new THREE.Sprite(glowMaterial);
+        glowSprite.renderOrder = -12; // Nằm phía sau xe Santa
+        glowSprite.visible = false;
+        scene.add(glowSprite);
+
+        // Tạo 5 biến thể texture hộp quà (dự phòng bằng Canvas 2D)
+        function createGiftCanvasTextures() {
             const palette = [
                 { box: '#ff4d4d', ribbon: '#ffd166' }, // Đỏ - Nơ vàng
                 { box: '#2ec4b6', ribbon: '#ff4d4d' }, // Xanh lá - Nơ đỏ
@@ -871,9 +1384,62 @@
             });
         }
 
-        // Pool tối đa 15 món quà rơi
+        // YÊU CẦU 1: Bộ 5 texture hộp quà (PNG minh họa đồng bộ với xe Santa)
+        let giftTextures = createGiftCanvasTextures(); // Khởi tạo bằng canvas dự phòng
+        let isGiftsPngLoaded = false;
+
+        const giftsLoader = new THREE.TextureLoader();
+        giftsLoader.load(
+            'gifts.png',
+            function (loadedTex) {
+                const img = loadedTex.image;
+                const w = img.naturalWidth || img.width;
+                const h = img.naturalHeight || img.height;
+                if (!w || !h) return;
+
+                // Cắt ảnh 5 hộp quà thành 5 texture riêng biệt (tỷ lệ 1:1 chuẩn xác)
+                const pngGiftTextures = [];
+                const boxCount = 5;
+                const sliceW = w / boxCount;
+
+                for (let b = 0; b < boxCount; b++) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(sliceW);
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, b * sliceW, 0, sliceW, h, 0, 0, canvas.width, canvas.height);
+
+                    const tex = new THREE.CanvasTexture(canvas);
+                    tex.minFilter = THREE.LinearFilter;
+                    tex.generateMipmaps = false;
+                    if (renderer.outputEncoding) {
+                        tex.encoding = renderer.outputEncoding;
+                    }
+                    tex.needsUpdate = true;
+                    pngGiftTextures.push(tex);
+                }
+
+                giftTextures = pngGiftTextures;
+                isGiftsPngLoaded = true;
+
+                // Cập nhật lại map cho các sprite quà trong pool
+                for (let i = 0; i < MAX_GIFTS; i++) {
+                    if (giftPool[i]) {
+                        giftPool[i].sprite.material.map = giftTextures[i % giftTextures.length];
+                        giftPool[i].sprite.material.needsUpdate = true;
+                    }
+                }
+                console.log("🎁 Đã tải thành công 5 hộp quà PNG đồng bộ phong cách với xe Santa!");
+            },
+            undefined,
+            function (err) {
+                console.warn("⚠️ Không thể tải gifts.png, tiếp tục dùng bộ hộp quà canvas dự phòng:", err);
+                isGiftsPngLoaded = false;
+            }
+        );
+
+        // Pool tối đa 15 món quà rơi với chiều sâu 3D
         const MAX_GIFTS = 15;
-        const giftTextures = createGiftTextures();
         const giftPool = [];
         for (let i = 0; i < MAX_GIFTS; i++) {
             const mat = new THREE.SpriteMaterial({
@@ -883,18 +1449,25 @@
                 fog: false
             });
             const spr = new THREE.Sprite(mat);
-            spr.renderOrder = -1;
+            spr.renderOrder = -10;
             spr.visible = false;
             scene.add(spr);
 
             giftPool.push({
                 sprite: spr,
                 active: false,
+                baseX: 0,
                 vx: 0,
                 vy: 0,
                 rotSpeed: 0,
                 life: 0,
-                maxLife: 3.0
+                maxLife: 3.0,
+                swayFreq: 0,
+                swayPhase: 0,
+                swayAmp: 0,
+                elapsed: 0,
+                trailTimer: 0,
+                baseOpacity: 1.0
             });
         }
 
@@ -906,25 +1479,26 @@
 
             // Chiều rộng xe = 18% chiều rộng màn hình nhìn thấy
             santaWidth = visibleWidth * 0.18;
-            santaHeight = santaWidth * (192 / 512);
+            // Chiều cao lấy từ aspect thực tế (từ ảnh PNG hoặc 512/192 của canvas)
+            const currentAspect = (isPngLoaded && USE_PNG_SLEIGH) ? santaAspect : (512 / 192);
+            santaHeight = santaWidth / currentAspect;
 
-            // Chiều rộng quà = 3.5% chiều rộng màn hình nhìn thấy
+            // Chiều rộng quà cơ bản = 3.5% chiều rộng màn hình nhìn thấy
             giftSize = visibleWidth * 0.035;
 
             if (santaSprite) {
                 santaSprite.scale.set(santaWidth, santaHeight, 1);
             }
 
-            if (giftPool && giftPool.length > 0) {
-                for (let i = 0; i < giftPool.length; i++) {
-                    giftPool[i].sprite.scale.set(giftSize, giftSize, 1);
-                }
+            if (glowSprite) {
+                // Quầng sáng rộng gấp 1.3 lần chiều rộng xe
+                glowSprite.scale.set(santaWidth * 1.3, santaWidth * 1.3, 1);
             }
         }
         updateSantaSize(); // Khởi tạo kích thước ban đầu
 
-        // Pool hạt đuôi lấp lánh (Sparkle trail) 120 hạt
-        const TRAIL_COUNT = 120;
+        // Pool hạt lấp lánh (Sparkle trail) 300 hạt (dùng chung cho đuôi xe, vệt quà, tia nổ tan)
+        const TRAIL_COUNT = 300;
         const trailGeo = new THREE.BufferGeometry();
         const trailPositions = new Float32Array(TRAIL_COUNT * 3);
         const trailColors = new Float32Array(TRAIL_COUNT * 3);
@@ -944,51 +1518,150 @@
                 maxLife: 1.0,
                 vx: 0,
                 vy: 0,
-                r: 1.0,
-                g: 0.82,
-                b: 0.4
+                vz: 0
             });
         }
         trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
         trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
 
         const trailMat = new THREE.PointsMaterial({
-            size: 2.5,
-            map: createSoftCircleTexture(), // Tái sử dụng texture tròn mềm của hệ tuyết
+            size: 5.8, // Tăng khoảng 1.6 lần (3.6 -> 5.8) để nhìn rõ nét và lấp lánh trên nền đen
+            map: createSoftCircleTexture(), // Tái sử dụng texture tròn mềm
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             vertexColors: true
         });
         const trailPoints = new THREE.Points(trailGeo, trailMat);
-        trailPoints.renderOrder = -1;
+        trailPoints.renderOrder = -4; // Sau cây và quà
         scene.add(trailPoints);
+
+        // Hàm phát sinh 1 hạt lấp lánh từ pool
+        function spawnParticle(x, y, z, vx, vy, vz, maxLife) {
+            for (let i = 0; i < TRAIL_COUNT; i++) {
+                if (!trailParticles[i].active) {
+                    const p = trailParticles[i];
+                    p.active = true;
+                    p.maxLife = maxLife;
+                    p.life = maxLife;
+                    p.vx = vx;
+                    p.vy = vy;
+                    p.vz = vz;
+
+                    const i3 = i * 3;
+                    trailPositions[i3] = x;
+                    trailPositions[i3 + 1] = y;
+                    trailPositions[i3 + 2] = z;
+
+                    trailColors[i3] = 1.0;
+                    trailColors[i3 + 1] = 0.82;
+                    trailColors[i3 + 2] = 0.40;
+                    return;
+                }
+            }
+        }
 
         // Máy trạng thái Santa: 'waiting' và 'flying'
         let santaState = 'waiting';
         let santaTimer = 3.0; // Xuất hiện lượt đầu sau 3 giây
         let flightTime = 0;
+        let santaAnimTimer = 0;
         let santaDirection = Math.random() < 0.5 ? 1 : -1; // 1: trái -> phải, -1: phải -> trái
         let startX = 0;
         let endX = 0;
-        let baseY = 22;
+        let baseY = 31;
         let dropGiftTimer = 0.5;
+        let santaCurrentRot = 0;
+        let tailEmitAcc = 0;
 
-        // Hàm thả quà tại vị trí xe
-        function dropGift(x, y) {
+        // PHẦN D: Hàm gọi Santa bay ngay lập tức (khi nhấn phím S)
+        function triggerSantaFlight() {
+            if (santaState === 'flying') return; // Nếu đang bay thì bỏ qua
+
+            santaState = 'flying';
+            flightTime = 0;
+            santaAnimTimer = 0;
+            santaCurrentRot = 0;
+            tailEmitAcc = 0;
+            santaDirection = -santaDirection; // Xen kẽ hướng bay
+
+            updateSantaSize();
+            const halfW = visibleWidth / 2;
+            baseY = camera.position.y + visibleHeight * 0.31; // Nâng cao hơn 9% để luôn bay phía trên ngôi sao đỉnh cây
+
+            if (santaDirection === 1) {
+                startX = -halfW - santaWidth * 0.6;
+                endX = halfW + santaWidth * 0.6;
+                if (isPngLoaded && USE_PNG_SLEIGH) {
+                    santaSprite.material.map = pngSleighTexRight;
+                } else {
+                    santaSprite.material.map = sleighFramesRight[0];
+                }
+            } else {
+                startX = halfW + santaWidth * 0.6;
+                endX = -halfW - santaWidth * 0.6;
+                if (isPngLoaded && USE_PNG_SLEIGH) {
+                    santaSprite.material.map = pngSleighTexLeft;
+                } else {
+                    santaSprite.material.map = sleighFramesLeft[0];
+                }
+            }
+            santaSprite.material.needsUpdate = true;
+            santaSprite.scale.set(santaWidth, santaHeight, 1);
+            santaSprite.position.set(startX, baseY, SANTA_Z);
+            santaSprite.visible = true;
+
+            glowSprite.position.set(startX, baseY, SANTA_Z - 0.2);
+            glowSprite.visible = true;
+
+            dropGiftTimer = 0.4 + Math.random() * 0.3;
+        }
+
+        // Hàm thả quà tại vị trí túi quà phía SAU xe (sử dụng GIFT_DROP_OFFSET chuẩn xác)
+        function dropGift(currentX, currentY) {
             const gift = giftPool.find(g => !g.active);
             if (!gift) return;
 
-            gift.sprite.material.map = giftTextures[Math.floor(Math.random() * giftTextures.length)];
-            gift.sprite.position.set(x, y - 0.8, SANTA_Z);
-            gift.sprite.scale.set(giftSize, giftSize, 1.0);
+            // 1. Điểm thả: luôn ở phía SAU và hơi DƯỚI thân xe theo hướng bay
+            const dropX = currentX - santaDirection * (santaWidth * GIFT_DROP_OFFSET);
+            const dropY = currentY - santaHeight * 0.45;
 
-            const sleighVx = (endX - startX) / FLIGHT_DURATION;
-            gift.vx = sleighVx * 0.3 + (Math.random() - 0.5) * 0.6;
-            gift.vy = -1.2 - Math.random() * 1.2;
-            gift.rotSpeed = (Math.random() - 0.5) * 3.5;
-            gift.life = 3.0;
-            gift.sprite.material.opacity = 1.0;
+            // 2. Chiều sâu ngẫu nhiên trong khoảng SANTA_Z ± 8 đơn vị
+            const depthOffset = (Math.random() - 0.5) * 16.0;
+            const gz = SANTA_Z + depthOffset;
+            const tz = (depthOffset + 8.0) / 16.0; // 0 (xa nhất) -> 1 (gần nhất)
+
+            // 3. Món càng xa thì nhỏ hơn và mờ hơn
+            const scaleFactor = 0.7 + tz * 0.45; // 0.7 -> 1.15
+            const actualSize = giftSize * scaleFactor;
+            gift.baseOpacity = 0.6 + tz * 0.4; // 0.6 -> 1.0
+
+            gift.sprite.material.map = giftTextures[Math.floor(Math.random() * giftTextures.length)];
+            gift.sprite.scale.set(actualSize, actualSize, 1.0);
+            gift.sprite.position.set(dropX, dropY, gz);
+            gift.sprite.renderOrder = -15 + Math.round(tz * 10); // Sắp xếp độ sâu: -15 đến -5
+
+            // 4. Vận tốc ban đầu: ngang chỉ ~5-8% vận tốc xe, rơi xuống rõ rệt (Yêu cầu 2)
+            const u = Math.min(1.0, flightTime / FLIGHT_DURATION);
+            const dProg = 1.0 - 0.28 * Math.cos(Math.PI * 2 * u);
+            const sleighVx = ((endX - startX) / FLIGHT_DURATION) * dProg;
+            gift.vx = sleighVx * (0.05 + Math.random() * 0.03); // 5% đến 8% vận tốc xe
+            gift.vy = -0.8 - Math.random() * 0.8;
+
+            // 5. Đung đưa & xoay
+            gift.baseX = dropX;
+            gift.elapsed = 0;
+            gift.swayFreq = 2.5 + Math.random() * 3.0;
+            gift.swayPhase = Math.random() * Math.PI * 2;
+            gift.swayAmp = 0.2 + Math.random() * 0.35;
+            gift.rotSpeed = (Math.random() - 0.5) * 3.0;
+
+            // 6. Tuổi thọ 2.5 đến 3.5 giây
+            gift.maxLife = 2.5 + Math.random() * 1.0;
+            gift.life = gift.maxLife;
+            gift.trailTimer = 0.05;
+
+            gift.sprite.material.opacity = gift.baseOpacity;
             gift.sprite.material.rotation = Math.random() * Math.PI * 2;
             gift.sprite.visible = true;
             gift.active = true;
@@ -996,56 +1669,81 @@
 
         // Hàm cập nhật Santa, quà rơi và đuôi lấp lánh (gọi mỗi frame từ animate)
         function animateSanta(delta) {
+            let currentX = 0;
+            let currentY = 0;
+
             // 1. Cập nhật trạng thái xe Santa
             if (santaState === 'waiting') {
                 santaTimer -= delta;
+                glowSprite.visible = false;
                 if (santaTimer <= 0) {
-                    santaState = 'flying';
-                    flightTime = 0;
-                    santaDirection = -santaDirection; // Xen kẽ hướng bay
-
-                    // Cập nhật lại kích thước và biên độ theo màn hình thực tế
-                    updateSantaSize();
-                    const halfW = visibleWidth / 2;
-
-                    // Độ cao bay ở khoảng 1/3 phía trên màn hình (ngang tầm ngọn cây)
-                    baseY = camera.position.y + visibleHeight * 0.22;
-
-                    // Thiết lập texture đúng hướng và vị trí bắt đầu/kết thúc ngoài mép màn hình
-                    if (santaDirection === 1) {
-                        // Bay từ trái sang phải: đầu tuần lộc hướng phải
-                        santaMaterial.map = sleighTexRight;
-                        startX = -halfW - santaWidth * 0.6;
-                        endX = halfW + santaWidth * 0.6;
-                    } else {
-                        // Bay từ phải sang trái: đầu tuần lộc hướng trái (lật texture, scale.x luôn dương)
-                        santaMaterial.map = sleighTexLeft;
-                        startX = halfW + santaWidth * 0.6;
-                        endX = -halfW - santaWidth * 0.6;
-                    }
-                    santaMaterial.needsUpdate = true;
-                    santaSprite.scale.set(santaWidth, santaHeight, 1);
-
-                    santaSprite.position.set(startX, baseY, SANTA_Z);
-                    santaSprite.visible = true;
-                    dropGiftTimer = 0.4 + Math.random() * 0.3;
+                    triggerSantaFlight();
                 }
             } else if (santaState === 'flying') {
                 flightTime += delta;
-                const progress = Math.min(1.0, flightTime / FLIGHT_DURATION);
+                const u = Math.min(1.0, flightTime / FLIGHT_DURATION);
 
-                // Đường bay sin nhẹ
-                const currentX = startX + (endX - startX) * progress;
-                const wave = Math.sin(progress * Math.PI * 4);
-                const currentY = baseY + wave * 2.2;
+                // Tốc độ có easing (tăng tốc nhẹ đầu chặng, ổn định giữa, giảm nhẹ cuối chặng)
+                const progress = u - (0.28 / (Math.PI * 2)) * Math.sin(Math.PI * 2 * u);
+                const dProg = 1.0 - 0.28 * Math.cos(Math.PI * 2 * u);
+                const currentVx = ((endX - startX) / FLIGHT_DURATION) * dProg;
+
+                // Quỹ đạo: đường cong sin chồng sin
+                const wave = Math.sin(progress * Math.PI * 3.5) * 2.2 + Math.sin(progress * Math.PI * 7.0) * 0.8;
+                const dWaveDt = (Math.cos(progress * Math.PI * 3.5) * (Math.PI * 3.5 * 2.2) + Math.cos(progress * Math.PI * 7.0) * (Math.PI * 7.0 * 0.8)) * (dProg / FLIGHT_DURATION);
+
+                // Nhấp nhô nhỏ (bobbing) theo nhịp phi (khoảng 5Hz khi dùng ảnh PNG, biên độ 1.2% visibleHeight)
+                const trotFreq = (isPngLoaded && USE_PNG_SLEIGH) ? (Math.PI * 2 * 5.0) : ((Math.PI * 2) / 0.36);
+                const bobAmp = visibleHeight * 0.012;
+                const bobbing = Math.sin(flightTime * trotFreq) * bobAmp;
+                const dBobDt = Math.cos(flightTime * trotFreq) * trotFreq * bobAmp;
+
+                currentX = startX + (endX - startX) * progress;
+                currentY = baseY + wave + bobbing;
+                const currentVy = dWaveDt + dBobDt;
 
                 santaSprite.position.set(currentX, currentY, SANTA_Z);
 
-                // Tính góc nghiêng material.rotation = Math.atan2(vy * dir, Math.abs(vx)), kẹp trong khoảng ±0.35 rad
-                const sleighVx = (endX - startX) / FLIGHT_DURATION;
-                const vy = Math.cos(progress * Math.PI * 4) * (Math.PI * 4 * 2.2 / FLIGHT_DURATION);
-                const rawRot = Math.atan2(vy * santaDirection, Math.abs(sleighVx));
-                santaSprite.material.rotation = Math.max(-0.35, Math.min(0.35, rawRot));
+                // PHẦN B: Co giãn rất nhẹ theo nhịp phi khi dùng ảnh PNG tĩnh
+                if (isPngLoaded && USE_PNG_SLEIGH) {
+                    const gallopCycle = Math.sin(flightTime * trotFreq);
+                    const scaleY = santaHeight * (1.0 + gallopCycle * 0.02);
+                    const scaleX = santaWidth * (1.0 - gallopCycle * 0.01);
+                    santaSprite.scale.set(scaleX, scaleY, 1.0);
+                }
+
+                // PHẦN C: Quầng sáng ấm đi theo xe, dao động độ sáng rất nhẹ theo nhịp chạy (±15%)
+                glowSprite.position.set(currentX, currentY, SANTA_Z - 0.2);
+                glowSprite.visible = true;
+                glowMaterial.opacity = 0.22 * (1.0 + Math.sin(flightTime * trotFreq) * 0.15);
+
+                // Nghiêng thân: material.rotation theo hướng di chuyển, kẹp ±0.3 rad, làm mượt bằng lerp 0.1
+                const rawRot = Math.atan2(currentVy * santaDirection, Math.abs(currentVx));
+                const targetRot = Math.max(-0.3, Math.min(0.3, rawRot));
+                santaCurrentRot += (targetRot - santaCurrentRot) * 0.1;
+                santaSprite.material.rotation = santaCurrentRot;
+
+                // Xe nhấp nháy nhẹ: opacity dao động trong khoảng 0.92 đến 1.0
+                santaSprite.material.opacity = 0.96 + Math.sin(flightTime * 14.0) * 0.04;
+
+                // Đổi texture theo hướng và loại texture
+                if (isPngLoaded && USE_PNG_SLEIGH) {
+                    const targetPng = (santaDirection === 1) ? pngSleighTexRight : pngSleighTexLeft;
+                    if (santaSprite.material.map !== targetPng) {
+                        santaSprite.material.map = targetPng;
+                        santaSprite.material.needsUpdate = true;
+                    }
+                } else {
+                    // Dùng texture canvas 3 khung hình dự phòng
+                    santaAnimTimer += delta;
+                    const seqIdx = Math.floor(santaAnimTimer / 0.09) % 4;
+                    const targetFrame = FRAME_SEQ[seqIdx];
+                    const targetMap = (santaDirection === 1) ? sleighFramesRight[targetFrame] : sleighFramesLeft[targetFrame];
+                    if (santaSprite.material.map !== targetMap) {
+                        santaSprite.material.map = targetMap;
+                        santaSprite.material.needsUpdate = true;
+                    }
+                }
 
                 // Thả quà rơi
                 dropGiftTimer -= delta;
@@ -1054,86 +1752,133 @@
                     dropGiftTimer = 0.4 + Math.random() * 0.3;
                 }
 
-                // Phát hạt đuôi lấp lánh ngay PHÍA SAU xe: x - dir * (nửa chiều rộng xe)
-                const tailX = currentX - santaDirection * (santaWidth * 0.5);
-                for (let k = 0; k < 2; k++) {
-                    const p = trailParticles.find(pt => !pt.active);
-                    if (p) {
-                        p.active = true;
-                        p.maxLife = 0.8 + Math.random() * 0.4;
-                        p.life = p.maxLife;
-
-                        const pIdx = trailParticles.indexOf(p);
-                        trailPositions[pIdx * 3] = tailX + (Math.random() - 0.5) * 0.5;
-                        trailPositions[pIdx * 3 + 1] = currentY - 0.2 + (Math.random() - 0.5) * 0.5;
-                        trailPositions[pIdx * 3 + 2] = SANTA_Z + (Math.random() - 0.5) * 0.5;
-
-                        // Hạt tản nhẹ về phía sau xe
-                        p.vx = -santaDirection * (1.2 + Math.random() * 1.8);
-                        p.vy = (Math.random() - 0.5) * 1.0;
-
-                        // Màu vàng ấm #ffd166 (70%) hoặc trắng kem (30%)
-                        if (Math.random() < 0.7) {
-                            p.r = 1.0; p.g = 0.82; p.b = 0.4;
-                        } else {
-                            p.r = 1.0; p.g = 1.0; p.b = 1.0;
-                        }
-
-                        trailColors[pIdx * 3] = p.r;
-                        trailColors[pIdx * 3 + 1] = p.g;
-                        trailColors[pIdx * 3 + 2] = p.b;
-                    }
+                // Đuôi xe phát ra ~120 hạt/giây (tăng 2 lần theo Yêu cầu 3) từ PHÍA SAU thân xe
+                tailEmitAcc += delta * 120;
+                while (tailEmitAcc >= 1.0) {
+                    tailEmitAcc -= 1.0;
+                    const tailX = currentX - santaDirection * (santaWidth * TAIL_OFFSET) + (Math.random() - 0.5) * 0.6;
+                    const tailY = currentY - santaHeight * 0.2 + (Math.random() - 0.5) * 0.6;
+                    const tailZ = SANTA_Z + (Math.random() - 0.5) * 0.8;
+                    spawnParticle(
+                        tailX,
+                        tailY,
+                        tailZ,
+                        -santaDirection * (1.5 + Math.random() * 2.0),
+                        (Math.random() - 0.5) * 1.2,
+                        (Math.random() - 0.5) * 0.8,
+                        1.0 + Math.random() * 0.4
+                    );
                 }
 
                 // Kết thúc lượt bay
                 if (flightTime >= FLIGHT_DURATION) {
                     santaState = 'waiting';
                     santaSprite.visible = false;
+                    glowSprite.visible = false;
                     santaTimer = 5.0 + Math.random() * 5.0; // Chờ 5 - 10 giây
                 }
             }
 
-            // 2. Cập nhật quà rơi
+            // 2. Cập nhật quà rơi (đung đưa nhẹ như gió, rơi thẳng hơn rõ rệt - Yêu cầu 2)
             for (let i = 0; i < MAX_GIFTS; i++) {
                 const gift = giftPool[i];
                 if (gift.active) {
-                    gift.vy -= 6.5 * delta; // Trọng lực
-                    gift.sprite.position.x += gift.vx * delta;
+                    gift.elapsed += delta;
+                    gift.vy -= 9.9 * delta; // Trọng lực tăng ~1.8 lần (5.5 -> 9.9) để quà rơi thẳng xuống rõ rệt
+                    gift.vx *= 0.985; // Cản gió để dần rơi thẳng
+                    gift.baseX += gift.vx * delta;
+
+                    // Dao động ngang đung đưa như có gió: sin(t * freq + phase) * amp
+                    gift.sprite.position.x = gift.baseX + Math.sin(gift.elapsed * gift.swayFreq + gift.swayPhase) * gift.swayAmp;
                     gift.sprite.position.y += gift.vy * delta;
+
+                    // Vận tốc góc giảm dần theo thời gian
+                    gift.rotSpeed *= 0.985;
                     gift.sprite.material.rotation += gift.rotSpeed * delta;
+
+                    // Mỗi món quà có 1 vệt sáng nhỏ phía sau mỗi 0.05s
+                    gift.trailTimer -= delta;
+                    if (gift.trailTimer <= 0) {
+                        gift.trailTimer = 0.05;
+                        spawnParticle(
+                            gift.sprite.position.x,
+                            gift.sprite.position.y + giftSize * 0.25,
+                            gift.sprite.position.z,
+                            (Math.random() - 0.5) * 0.4,
+                            0.2 + Math.random() * 0.4,
+                            (Math.random() - 0.5) * 0.4,
+                            0.45 + Math.random() * 0.2
+                        );
+                    }
+
                     gift.life -= delta;
 
                     // Mờ dần trong 0.8 giây cuối
                     if (gift.life < 0.8) {
-                        gift.sprite.material.opacity = Math.max(0, gift.life / 0.8);
+                        gift.sprite.material.opacity = Math.max(0, (gift.life / 0.8) * gift.baseOpacity);
                     }
 
+                    // Hết tuổi thọ: phát ra 6 đến 8 hạt lấp lánh nhỏ tại vị trí đó rồi gỡ quà
                     if (gift.life <= 0) {
+                        const burstCount = 6 + Math.floor(Math.random() * 3);
+                        for (let b = 0; b < burstCount; b++) {
+                            const angle = Math.random() * Math.PI * 2;
+                            const spd = 1.0 + Math.random() * 2.2;
+                            spawnParticle(
+                                gift.sprite.position.x,
+                                gift.sprite.position.y,
+                                gift.sprite.position.z,
+                                Math.cos(angle) * spd,
+                                Math.sin(angle) * spd + 0.4,
+                                (Math.random() - 0.5) * 1.5,
+                                0.5 + Math.random() * 0.35
+                            );
+                        }
                         gift.active = false;
                         gift.sprite.visible = false;
                     }
                 }
             }
 
-            // 3. Cập nhật hạt đuôi lấp lánh
+            // 3. Cập nhật 300 hạt lấp lánh (đổi màu vàng -> trắng kem -> đỏ nhạt, nhỏ dần và mờ dần)
             let trailNeedsUpdate = false;
             for (let i = 0; i < TRAIL_COUNT; i++) {
                 const p = trailParticles[i];
                 if (p.active) {
                     p.life -= delta;
+                    const i3 = i * 3;
                     if (p.life <= 0) {
                         p.active = false;
-                        trailPositions[i * 3 + 1] = -9999;
-                        trailColors[i * 3] = 0;
-                        trailColors[i * 3 + 1] = 0;
-                        trailColors[i * 3 + 2] = 0;
+                        trailPositions[i3 + 1] = -9999;
+                        trailColors[i3] = 0;
+                        trailColors[i3 + 1] = 0;
+                        trailColors[i3 + 2] = 0;
                     } else {
-                        trailPositions[i * 3] += p.vx * delta;
-                        trailPositions[i * 3 + 1] += p.vy * delta;
-                        const alpha = p.life / p.maxLife;
-                        trailColors[i * 3] = p.r * alpha;
-                        trailColors[i * 3 + 1] = p.g * alpha;
-                        trailColors[i * 3 + 2] = p.b * alpha;
+                        p.vx *= 0.98;
+                        p.vy *= 0.98;
+                        p.vz *= 0.98;
+                        trailPositions[i3] += p.vx * delta;
+                        trailPositions[i3 + 1] += p.vy * delta;
+                        trailPositions[i3 + 2] += p.vz * delta;
+
+                        // u từ 0 (mới sinh) đến 1 (sắp tắt)
+                        const u = 1.0 - (p.life / p.maxLife);
+                        let r, g, b;
+                        if (u < 0.4) {
+                            const t = u / 0.4;
+                            r = 1.0;
+                            g = 0.82 + t * (0.95 - 0.82);
+                            b = 0.40 + t * (0.84 - 0.40);
+                        } else {
+                            const t = (u - 0.4) / 0.6;
+                            r = 1.0;
+                            g = 0.95 - t * (0.95 - 0.54);
+                            b = 0.84 - t * (0.84 - 0.54);
+                        }
+                        const alpha = Math.max(0, Math.pow(1.0 - u, 1.2));
+                        trailColors[i3] = r * alpha;
+                        trailColors[i3 + 1] = g * alpha;
+                        trailColors[i3 + 2] = b * alpha;
                     }
                     trailNeedsUpdate = true;
                 }
@@ -1170,6 +1915,79 @@
         // Đồng hồ tính delta time
         const clock = new THREE.Clock();
 
+        // PHẦN D: Công cụ kiểm tra (Phím S: gọi Santa, Phím D: bảng Debug)
+        let isDebugVisible = false;
+        let lastFpsUpdate = 0;
+        let frameCount = 0;
+        let currentFps = 60;
+
+        const debugPanel = document.getElementById('debug-panel');
+        const dbgFps = document.getElementById('dbg-fps');
+        const dbgState = document.getElementById('dbg-state');
+        const dbgDir = document.getElementById('dbg-dir');
+        const dbgProg = document.getElementById('dbg-prog');
+        const dbgGifts = document.getElementById('dbg-gifts');
+        const dbgParticles = document.getElementById('dbg-particles');
+        const dbgSource = document.getElementById('dbg-source');
+
+        window.addEventListener('keydown', (e) => {
+            // Không kích hoạt khi đang gõ text trong input nếu có
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            if (e.key === 's' || e.key === 'S') {
+                triggerSantaFlight();
+            } else if (e.key === 'd' || e.key === 'D') {
+                isDebugVisible = !isDebugVisible;
+                if (debugPanel) {
+                    debugPanel.style.display = isDebugVisible ? 'block' : 'none';
+                }
+            }
+        });
+
+        // Thông báo trong console theo yêu cầu
+        console.log("%c🎅 SANTA CONTROLS: Phím S: gọi Santa bay ngay | Phím D: bật/tắt bảng Debug", "color: #ffd166; font-size: 13px; font-weight: bold; background: #001a10; padding: 4px 8px; border-radius: 4px; border: 1px solid #00ff88;");
+
+        function updateDebugPanel(now) {
+            frameCount++;
+            if (now - lastFpsUpdate >= 500) {
+                currentFps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+                frameCount = 0;
+                lastFpsUpdate = now;
+            }
+
+            if (!isDebugVisible || !debugPanel) return;
+
+            dbgFps.innerText = currentFps;
+            dbgState.innerText = santaState;
+            dbgDir.innerText = (santaDirection === 1) ? "Trái ➔ Phải" : "Phải ➔ Trái";
+
+            let prog = 0;
+            if (santaState === 'flying') {
+                prog = Math.min(100, Math.round((flightTime / FLIGHT_DURATION) * 100));
+            }
+            dbgProg.innerText = prog + "%";
+
+            let activeGifts = 0;
+            for (let i = 0; i < MAX_GIFTS; i++) {
+                if (giftPool[i].active) activeGifts++;
+            }
+            dbgGifts.innerText = activeGifts + " / " + MAX_GIFTS;
+
+            let activeParticles = 0;
+            for (let i = 0; i < TRAIL_COUNT; i++) {
+                if (trailParticles[i].active) activeParticles++;
+            }
+            dbgParticles.innerText = activeParticles + " / " + TRAIL_COUNT;
+
+            if (isPngLoaded && USE_PNG_SLEIGH) {
+                dbgSource.innerText = "PNG (santa_sleigh.png)";
+                dbgSource.style.color = "#00ff88";
+            } else {
+                dbgSource.innerText = "Canvas 2D (Dự phòng)";
+                dbgSource.style.color = "#ffd166";
+            }
+        }
+
         function animate() {
             requestAnimationFrame(animate);
             const delta = Math.min(clock.getDelta(), 0.1);
@@ -1181,9 +1999,12 @@
             treeContainer.rotation.y += (targetRotY * 0.04);
             animateSnow();
             animateSanta(delta);
+            animateTreeStar(delta); // Cập nhật hoạt ảnh ngôi sao đỉnh cây
             if (previewZoom) {
                 previewZoom.innerText = "Zoom: " + currentScale.toFixed(2);
             }
+
+            updateDebugPanel(performance.now());
             renderer.render(scene, camera);
         }
         animate();
