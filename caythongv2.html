@@ -762,7 +762,7 @@
             Sử dụng <b>MỘT</b> bàn tay:<br>
             ❄️ <span class="highlight">ZOOM:</span> Chụm ngón tay cái & trỏ.<br>
             ❄️ <span class="highlight">XOAY:</span> Di chuyển cả bàn tay.<br><br>
-            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b><br>🔍 <b>Phím H:</b> Bật/tắt vòng chẩn đoán chọn quà.
+            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b><span id="debug-instruction-line"><br>🔍 <b>Phím H:</b> Bật/tắt vòng chẩn đoán chọn quà.</span>
         </div>
         <div id="statusText" class="status">⏳ Đang trang trí cây thông...</div>
     </div>
@@ -874,16 +874,28 @@
     <script>
         
         // =========================================================================
-        // 1. CẤU HÌNH HỘP QUÀ & THIỆP CHÚC MỪNG (USE_GIFTS)
+        // NỘI DUNG TÙY CHỈNH (chỉ cần sửa phần này để cá nhân hóa thiệp chúc)
+        // 1. Sửa TEN_NGUOI_NHAN (tên người nhận) và TEN_NGUOI_GUI (để '' nếu không ký tên).
+        // 2. Sửa loiMoi, tieuDe, loiChuc trong từng mục của mảng GIFTS bên dưới.
+        // 3. Không đổi id, hop, vitri, nhanVat nếu bạn không thay ảnh trong assets/.
         // =========================================================================
-        const USE_GIFTS = true;
-        const GIFT_SIZE_MULT = 1.5; // Hệ số phóng to hộp quà (mục tiêu cho ngón tay)
-        const GIFT_MIN_SCALE = 0.7; // Ngưỡng scale tối thiểu để chọn hộp quà
         const TEN_NGUOI_NHAN = 'bạn';
         const TEN_NGUOI_GUI = '';
 
-        // Hằng số tính năng bong bóng gợi ý (USE_GIFT_BUBBLES)
-        const USE_GIFT_BUBBLES = true; // false thì tắt hẳn bong bóng gợi ý
+        // =========================================================================
+        // CẤU HÌNH HỆ THỐNG & HÀM ĐỌC THAM SỐ URL
+        // =========================================================================
+        const _urlParams = new URLSearchParams(window.location.search);
+        function getParam(name) {
+            return _urlParams.get(name);
+        }
+        // Chỉ bật công cụ debug (H, D, P, S) khi chạy local hoặc có tham số ?debug=1
+        const DEBUG_ENABLED = (getParam('debug') === '1') || ['localhost', '127.0.0.1'].includes(location.hostname);
+
+        const USE_GIFTS = true;             // Bật/tắt hệ thống 8 hộp quà & thiệp chúc
+        const GIFT_SIZE_MULT = 1.5;         // Hệ số phóng to hộp quà (mục tiêu cho ngón tay)
+        const GIFT_MIN_SCALE = 0.7;         // Ngưỡng scale cây tối thiểu để chọn hộp quà
+        const USE_GIFT_BUBBLES = true;      // Bật/tắt bong bóng gợi ý trên hộp quà
         let hasWarnedBubbleContainer = false;
         let hasWarnedNullBubbleEl = false;
         let isTreeTooSmall = false; // Hysteresis: true khi scale < 0.7, false khi scale >= 0.75
@@ -959,11 +971,7 @@
         camera.position.z = 50;
         camera.position.y = 5;
 
-        // Hàm đọc tham số URL dùng chung (?hands=off, ?pr=1, ?q=high|medium|low)
-        const _urlParams = new URLSearchParams(window.location.search);
-        function getParam(name) {
-            return _urlParams.get(name);
-        }
+        // Tham số URL (?hands=off, ?pr=1, ?q=high|medium|low, ?hl=worker|gpu|cpu|legacy, ?rate=N)
         const USE_HAND_LANDMARKER = true;
         const HAND_LANDMARKER_VERSION = '0.10.14';
         const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -3517,7 +3525,6 @@
                     santaMaterial.map = (santaDirection === 1) ? pngSleighTexRight : pngSleighTexLeft;
                     santaMaterial.needsUpdate = true;
                     updateSantaSize();
-                    console.log("🎅 Đã tải thành công ảnh Santa PNG:", w, "x", h, "Aspect:", santaAspect.toFixed(2));
                 },
                 undefined,
                 function (err) {
@@ -3659,7 +3666,6 @@
                         giftPool[i].sprite.material.needsUpdate = true;
                     }
                 }
-                console.log("🎁 Đã tải thành công 5 hộp quà PNG đồng bộ phong cách với xe Santa!");
             },
             undefined,
             function (err) {
@@ -4252,9 +4258,27 @@
         const dbgSource = document.getElementById('dbg-source');
         let lastPreviewZoomText = '';
 
+        // Ẩn hướng dẫn debug & xóa bảng debug khi chạy ở chế độ sản xuất (DEBUG_ENABLED = false)
+        if (!DEBUG_ENABLED) {
+            const dbgHintEl = document.getElementById('debug-instruction-line');
+            if (dbgHintEl) dbgHintEl.style.display = 'none';
+            if (debugPanel && debugPanel.parentNode) debugPanel.parentNode.removeChild(debugPanel);
+            if (perfPanel && perfPanel.parentNode) perfPanel.parentNode.removeChild(perfPanel);
+            const dcEl = document.getElementById('diag-canvas');
+            if (dcEl && dcEl.parentNode) dcEl.parentNode.removeChild(dcEl);
+        }
+
         window.addEventListener('keydown', (e) => {
             // Không kích hoạt khi đang gõ text trong input nếu có
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            if (e.key === 'Escape' || e.key === 'Esc') {
+                if (giftModalActive) {
+                    closeGift();
+                }
+                return;
+            }
+            if (!DEBUG_ENABLED) return;
 
             if (e.key === 's' || e.key === 'S') {
                 triggerSantaFlight();
@@ -4278,15 +4302,8 @@
                 if (diagCanvas) {
                     diagCanvas.style.display = isDiagEnabled ? 'block' : 'none';
                 }
-            } else if (e.key === 'Escape' || e.key === 'Esc') {
-                if (giftModalActive) {
-                    closeGift();
-                }
             }
         });
-
-        // Thông báo trong console theo yêu cầu
-        console.log("%c🎅 SANTA CONTROLS: Phím S: gọi Santa bay ngay | Phím D: bật/tắt bảng Debug", "color: #ffd166; font-size: 13px; font-weight: bold; background: #001a10; padding: 4px 8px; border-radius: 4px; border: 1px solid #00ff88;");
 
         function updateDebugPanel(now) {
             frameCount++;
