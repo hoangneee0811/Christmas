@@ -5,7 +5,7 @@
     <!-- Google Fonts cho thiệp Giáng Sinh (Pacifico & Patrick Hand) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Patrick+Hand&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&family=Pacifico&family=Patrick+Hand&display=swap" rel="stylesheet">
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -151,9 +151,36 @@
             transition: background 0.2s;
         }
 
-        #toggle-preview-btn:hover {
+        #toggle-preview-btn:hover,
+        #toggle-camera-btn:hover {
             background: rgba(0, 0, 0, 0.9);
             border-color: rgba(255, 255, 255, 0.7);
+        }
+
+        #toggle-camera-btn {
+            position: absolute;
+            top: 5px;
+            right: 36px;
+            z-index: 12;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            line-height: 1;
+            color: white;
+            transition: background 0.2s, opacity 0.2s;
+            pointer-events: auto;
+        }
+        #toggle-camera-btn.off {
+            opacity: 0.55;
+            border-color: rgba(255, 100, 100, 0.7);
         }
 
         /* Trạng thái thu gọn khi tắt hiển thị preview */
@@ -166,7 +193,8 @@
         }
 
         #preview-container.minimized #preview-canvas,
-        #preview-container.minimized #preview-zoom {
+        #preview-container.minimized #preview-zoom,
+        #preview-container.minimized #toggle-camera-btn {
             display: none;
         }
 
@@ -211,6 +239,85 @@
         #debug-panel .val {
             color: #00ff88;
             font-weight: bold;
+        }
+
+        /* Bảng đo hiệu năng (Phím P, mặc định TẮT) */
+        #perf-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 10, 20, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 229, 255, 0.45);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: #fff3d6;
+            font-family: monospace;
+            font-size: 11px;
+            line-height: 1.55;
+            z-index: 1001;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+            display: none;
+            min-width: 260px;
+            pointer-events: none;
+            white-space: pre;
+        }
+        #perf-panel .perf-title {
+            color: #00e5ff;
+            font-weight: bold;
+            font-size: 12px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid rgba(0, 229, 255, 0.25);
+            padding-bottom: 3px;
+            text-align: center;
+        }
+
+        /* Thông báo nổi (toast) cảnh báo vẽ bằng CPU / nhận diện tay chậm */
+        #app-toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: #fffdf8;
+            color: #2b2420;
+            border-radius: 14px;
+            padding: 12px 40px 12px 16px;
+            max-width: min(520px, 90vw);
+            font-family: 'Nunito', system-ui, sans-serif;
+            font-size: 14px;
+            line-height: 1.45;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+            z-index: 25000;
+            pointer-events: auto;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+        }
+        #app-toast.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(0);
+        }
+        #app-toast-close {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.08);
+            color: #2b2420;
+            font-size: 13px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        #app-toast-close:hover {
+            background: rgba(0, 0, 0, 0.16);
         }
     
         /* --- STYLES CHO HỆ THỐNG HỘP QUÀ & THIỆP CHÚC MỪNG (USE_GIFTS) --- */
@@ -480,6 +587,143 @@
             100% { transform: translate(var(--tx, 0px), var(--ty, -90px)) scale(1.4); opacity: 0; }
         }
 
+        /* --- BONG BÓNG GỢI Ý MỞ QUÀ (.gift-bubble) --- */
+        #gift-bubbles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 10000;
+            overflow: hidden;
+        }
+
+
+
+        .gift-bubble.active {
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0.28s;
+        }
+
+        .gift-bubble {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-select: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.16s ease-out, visibility 0.16s;
+            will-change: transform, opacity;
+            transform-origin: 22px 100%; /* Chân đuôi bên trái */
+        }
+
+        .gift-bubble.flip {
+            transform-origin: calc(100% - 22px) 100%; /* Chân đuôi bên phải khi lật */
+        }
+
+        .gift-bubble-inner {
+            position: relative;
+            background: #fffdf8;
+            color: #2b2420;
+            font-family: 'Nunito', system-ui, sans-serif;
+            font-weight: 800;
+            font-size: 17px; /* Font cố định 17px (bỏ clamp theo vw) */
+            line-height: 1.25;
+            text-align: center;
+            max-width: min(220px, 44vw);
+            padding: 10px 16px;
+            border-radius: 22px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            white-space: pre-line;
+            transform: rotate(var(--tilt, 0deg)) scale(var(--hover-scale, 1));
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .gift-bubble.active .gift-bubble-inner {
+            transform: rotate(var(--tilt, 0deg)) scale(var(--hover-scale, 1));
+            animation: bubbleBob 1.6s ease-in-out infinite alternate;
+            animation-delay: var(--bob-delay, 0s);
+        }
+
+        /* Đuôi nhọn tam giác 9px ở cạnh trái-dưới chỉ về phía hộp quà */
+        .gift-bubble-inner::before {
+            content: '';
+            position: absolute;
+            bottom: -7px;
+            left: 18px;
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 9px solid #fffdf8;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.15));
+        }
+
+        /* Khi lật sang bên trái hộp quà (.flip): đuôi ở cạnh phải-dưới */
+        .gift-bubble.flip .gift-bubble-inner {
+            transform-origin: bottom right;
+        }
+
+        .gift-bubble.flip .gift-bubble-inner::before {
+            left: auto;
+            right: 18px;
+            border-left: 8px solid transparent;
+            border-right: 5px solid transparent;
+        }
+
+        @keyframes bubbleBob {
+            0% { transform: translateY(0px) rotate(var(--tilt, 0deg)) scale(var(--hover-scale, 1)); }
+            100% { transform: translateY(-3px) rotate(var(--tilt, 0deg)) scale(var(--hover-scale, 1)); }
+        }
+
+        /* --- BONG BÓNG RÚT GỌN (.gift-bubble-mini) --- */
+        .gift-bubble-mini {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #fffdf8;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            line-height: 1;
+            pointer-events: none;
+            user-select: none;
+            -webkit-user-select: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.12s ease-out, visibility 0.12s;
+            will-change: transform, opacity;
+            transform-origin: 15px 100%;
+        }
+
+        .gift-bubble-mini::before {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 6px solid #fffdf8;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.12));
+        }
+
+        .gift-bubble-mini.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
         /* Responsive: dưới 700px rộng */
         @media (max-width: 700px) {
             .gift-modal-container {
@@ -518,25 +762,35 @@
             Sử dụng <b>MỘT</b> bàn tay:<br>
             ❄️ <span class="highlight">ZOOM:</span> Chụm ngón tay cái & trỏ.<br>
             ❄️ <span class="highlight">XOAY:</span> Di chuyển cả bàn tay.<br><br>
-            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b>
+            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b><br>🔍 <b>Phím H:</b> Bật/tắt vòng chẩn đoán chọn quà.
         </div>
         <div id="statusText" class="status">⏳ Đang trang trí cây thông...</div>
     </div>
 
     <video class="input_video"></video>
     <div id="canvas-container"></div>
+    <canvas id="diag-canvas" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 15000; display: none;"></canvas>
 
     <!-- Khung preview camera đối chiếu góc dưới bên phải -->
     <div id="preview-container">
+        <button id="toggle-camera-btn" title="Tắt/Bật camera">📷</button>
         <button id="toggle-preview-btn" title="Bật/Tắt preview">👁️</button>
-        <canvas id="preview-canvas" width="640" height="480"></canvas>
+        <canvas id="preview-canvas" width="320" height="240"></canvas>
         <div id="preview-zoom">Zoom: 1.00</div>
+    </div>
+
+    <!-- Thông báo nổi (toast) cảnh báo hiệu năng -->
+    <div id="app-toast" role="status" aria-live="polite">
+        <span id="app-toast-text"></span>
+        <button id="app-toast-close" title="Đóng">✕</button>
     </div>
 
     <!-- Bảng Debug thông số Santa (Phần D: Phím D để bật/tắt) -->
     <div id="debug-panel">
         <div class="debug-title">🛠️ SANTA DEBUG (Phím D)</div>
         <div>FPS: <span id="dbg-fps" class="val">60</span></div>
+        <div>Chất lượng: <span id="dbg-quality" class="val">high</span></div>
+        <div>Hạt cây thông: <span id="dbg-tree-particles" class="val">120000</span></div>
         <div>Trạng thái: <span id="dbg-state" class="val">waiting</span></div>
         <div>Hướng bay: <span id="dbg-dir" class="val">Trái ➔ Phải</span></div>
         <div>Tiến độ bay: <span id="dbg-prog" class="val">0%</span></div>
@@ -548,6 +802,12 @@
         <div>Trạng thái thiệp: <span id="dbg-modal-state" class="val">idle</span></div>
 
     </div>
+
+    <!-- Bảng đo hiệu năng (Phím P: bật/tắt, mặc định TẮT) -->
+    <div id="perf-panel"><div class="perf-title">PERF MONITOR (PHIM P)</div><div id="perf-body"></div></div>
+
+    <!-- Container chứa bong bóng gợi ý mở quà -->
+    <div id="gift-bubbles-container"></div>
 
     <!-- Lớp phủ Modal thiệp và nhân vật khi mở hộp quà -->
     <div id="gift-modal-overlay" class="gift-modal-overlay" style="display: none;">
@@ -578,13 +838,14 @@
     </div>
 
     <script id="vertexShader" type="x-shader/x-vertex">
+        uniform float uPointScale;
         attribute float aSize;
         attribute vec3 aColor;
         varying vec3 vColor;
         void main() {
             vColor = aColor;
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-            gl_PointSize = aSize * (300.0 / -mvPosition.z);
+            gl_PointSize = max(1.0, aSize * uPointScale * (300.0 / -mvPosition.z));
             gl_Position = projectionMatrix * mvPosition;
         }
     </script>
@@ -616,55 +877,74 @@
         // 1. CẤU HÌNH HỘP QUÀ & THIỆP CHÚC MỪNG (USE_GIFTS)
         // =========================================================================
         const USE_GIFTS = true;
+        const GIFT_SIZE_MULT = 1.5; // Hệ số phóng to hộp quà (mục tiêu cho ngón tay)
+        const GIFT_MIN_SCALE = 0.7; // Ngưỡng scale tối thiểu để chọn hộp quà
         const TEN_NGUOI_NHAN = 'bạn';
         const TEN_NGUOI_GUI = '';
 
+        // Hằng số tính năng bong bóng gợi ý (USE_GIFT_BUBBLES)
+        const USE_GIFT_BUBBLES = true; // false thì tắt hẳn bong bóng gợi ý
+        let hasWarnedBubbleContainer = false;
+        let hasWarnedNullBubbleEl = false;
+        let isTreeTooSmall = false; // Hysteresis: true khi scale < 0.7, false khi scale >= 0.75
+        function getBubbleMax() {
+            return (window.innerWidth < 700) ? 2 : 3;
+        }
+
         const GIFTS = [
-            // TODO: thay bằng nội dung thật
+            // 1. Gấu
             {
                 id: 1, vitri: 'goc', hop: 1, nhanVat: 'gau', tenNhanVat: 'Gấu', mauThiep: '#c1403d',
+                loiMoi: 'Mở tôi nhé! 🧸',
                 tieuDe: 'Một cái ôm thật chặt',
                 loiChuc: `Mùa đông có lạnh đến đâu, mong ${TEN_NGUOI_NHAN} vẫn luôn thấy ấm áp. Gấu gửi một cái ôm to thật to nhé!`
             },
-            // TODO: thay bằng nội dung thật
+            // 2. Thỏ
             {
                 id: 2, vitri: 'goc', hop: 2, nhanVat: 'tho', tenNhanVat: 'Thỏ', mauThiep: '#e07aa0',
+                loiMoi: 'Ơ kìa, mở mình đi! 🐰',
                 tieuDe: 'Điều may mắn nho nhỏ',
                 loiChuc: `Chúc ${TEN_NGUOI_NHAN} mỗi ngày đều gặp một điều may nhỏ, đủ để mỉm cười thật tươi.`
             },
-            // TODO: thay bằng nội dung thật
+            // 3. Mèo
             {
                 id: 3, vitri: 'goc', hop: 3, nhanVat: 'meo', tenNhanVat: 'Mèo', mauThiep: '#6f8fb8',
+                loiMoi: 'Meo~ mở tôi đi nào 🐾',
                 tieuDe: 'Một chút bình yên',
                 loiChuc: `Mong ${TEN_NGUOI_NHAN} có những buổi chiều thật chậm, chỉ cần một tách trà ấm và tiếng mưa ngoài cửa sổ.`
             },
-            // TODO: thay bằng nội dung thật
+            // 4. Cáo
             {
                 id: 4, vitri: 'goc', hop: 4, nhanVat: 'cao', tenNhanVat: 'Cáo', mauThiep: '#e8833a',
+                loiMoi: 'Dám mở không nè? 🦊',
                 tieuDe: 'Kỷ niệm tinh nghịch',
                 loiChuc: `Cáo vẫn nhớ lần chúng ta cười đến chảy nước mắt. Mong năm nay có thêm thật nhiều lần như thế.`
             },
-            // TODO: thay bằng nội dung thật
+            // 5. Cú
             {
                 id: 5, vitri: 'goc', hop: 5, nhanVat: 'cu', tenNhanVat: 'Cú', mauThiep: '#5b8fd0',
+                loiMoi: 'Có điều bất ngờ đấy 🦉',
                 tieuDe: 'Lời cảm ơn',
                 loiChuc: `Cảm ơn ${TEN_NGUOI_NHAN} vì đã luôn kiên nhẫn lắng nghe và giúp đỡ. Điều đó có ý nghĩa hơn ${TEN_NGUOI_NHAN} nghĩ.`
             },
-            // TODO: thay bằng nội dung thật
+            // 6. Cún
             {
                 id: 6, vitri: 'treo', hop: 6, nhanVat: 'cun', tenNhanVat: 'Cún', mauThiep: '#d9a441',
+                loiMoi: 'Gâu! Mở tôi đi 🐶',
                 tieuDe: 'Luôn ở bên cạnh',
                 loiChuc: `Dù chuyện gì xảy ra, cún vẫn ở đây, vẫy đuôi chờ ${TEN_NGUOI_NHAN}.`
             },
-            // TODO: thay bằng nội dung thật
+            // 7. Tuần lộc
             {
                 id: 7, vitri: 'treo', hop: 7, nhanVat: 'tuanloc', tenNhanVat: 'Tuần lộc', mauThiep: '#3f8f5a',
+                loiMoi: 'Ho ho! Mở nhanh nào 🦌',
                 tieuDe: 'Chạy theo ước mơ',
                 loiChuc: `Chúc ${TEN_NGUOI_NHAN} đủ can đảm và sức bền cho hành trình năm tới. Tuần lộc sẽ dẫn đường!`
             },
-            // TODO: thay bằng nội dung thật
+            // 8. Cánh cụt
             {
                 id: 8, vitri: 'treo', hop: 8, nhanVat: 'canhcut', tenNhanVat: 'Cánh cụt', mauThiep: '#4a6fa5',
+                loiMoi: 'Mở mình ra nhé ❄️',
                 tieuDe: 'Một lời hứa nhỏ',
                 loiChuc: `Năm sau mình sẽ cùng nhau làm thật nhiều điều vui. Giáng sinh an lành!`
             }
@@ -679,11 +959,72 @@
         camera.position.z = 50;
         camera.position.y = 5;
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        // Hàm đọc tham số URL dùng chung (?hands=off, ?pr=1, ?q=high|medium|low)
+        const _urlParams = new URLSearchParams(window.location.search);
+        function getParam(name) {
+            return _urlParams.get(name);
+        }
+        const USE_HAND_LANDMARKER = true;
+        const HAND_LANDMARKER_VERSION = '0.10.14';
+        const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+        const _paramHands = getParam('hands');
+        const _paramPr = getParam('pr');
+        const _paramQ = getParam('q');
+        const _paramHl = getParam('hl');
+        const _paramRate = getParam('rate');
+        const isHandsDisabledByUrl = (_paramHands === 'off');
+        const activeUrlParamsList = [];
+        if (_paramHands !== null) activeUrlParamsList.push(`hands=${_paramHands}`);
+        if (_paramPr !== null) activeUrlParamsList.push(`pr=${_paramPr}`);
+        if (_paramQ !== null) activeUrlParamsList.push(`q=${_paramQ}`);
+        if (_paramHl !== null) activeUrlParamsList.push(`hl=${_paramHl}`);
+        if (_paramRate !== null) activeUrlParamsList.push(`rate=${_paramRate}`);
+        const activeUrlParamsText = activeUrlParamsList.length > 0 ? activeUrlParamsList.join(', ') : 'none';
+
+        // Hằng số tối ưu hiệu năng renderer, kích thước hạt theo zoom và làm mượt theo thời gian
+        const RENDER_PR_MAX = 1.5;
+        let RENDER_PR = Math.min(window.devicePixelRatio || 1, RENDER_PR_MAX);
+        if (_paramPr !== null) {
+            const parsedPr = parseFloat(_paramPr);
+            if (Number.isFinite(parsedPr)) {
+                RENDER_PR = Math.max(0.5, Math.min(2.0, parsedPr));
+            }
+        }
+        const USE_ZOOM_POINT_SCALE = true;
+        const QUALITY_AUTO = true;        // Chọn chất lượng một lần sau khi tải trang (false -> luôn 'high')
+        const POINTER_IDLE_MS = 1200;     // Chuột đứng yên quá 1.2s coi là không còn live
+        const HAND_LOST_GRACE_MS = 300;   // Giữ nguyên mục tiêu xoay/zoom trong 300ms đầu khi mất tay
+        const HAND_DEADZONE = 0.05;       // Vùng chết quanh tâm lòng bàn tay khi xoay
+        let HAND_RATE_HZ = 24;            // Tốc độ gửi khung MediaPipe cố định (Hz)
+        if (_paramRate !== null) {
+            const parsedRate = parseFloat(_paramRate);
+            if (Number.isFinite(parsedRate)) {
+                HAND_RATE_HZ = Math.max(4, Math.min(30, Math.round(parsedRate)));
+            }
+        }
+        const MAX_DUTY = 0.3;             // Giới hạn tỉ lệ chiếm dụng luồng chính tối đa 30%
+        const SMOOTH_TAU_ROT = 0.12;
+        const SMOOTH_TAU_SCALE = 0.10;
+        const EMA_TAU = 0.06;
+        const BUBBLE_TAU = 0.04;
+        const HANDS_MODEL_COMPLEXITY = 0;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setPixelRatio(RENDER_PR);
         renderer.autoClearColor = false;
         container.appendChild(renderer.domElement);
+
+        // Lấy thông tin GPU một lần để hiển thị ở bảng P và phát hiện vẽ bằng CPU
+        const gl = renderer.getContext();
+        const glDebugExt = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+        const gpuName = gl
+            ? String(glDebugExt ? gl.getParameter(glDebugExt.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))
+            : 'unknown';
+        const gpuNameShort = gpuName.length > 60 ? gpuName.slice(0, 60) : gpuName;
+        const isSoftwareRender = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpuName);
+        console.info('[GPU]', { gpuName, isSoftwareRender });
 
         const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
         scene.add(ambientLight);
@@ -771,7 +1112,9 @@
             fragmentShader: USE_SOFT_SHADER
                 ? document.getElementById('fragmentShaderSoft').textContent
                 : document.getElementById('fragmentShader').textContent,
-            uniforms: USE_SOFT_SHADER ? { uIntensity: { value: TREE_INTENSITY } } : {},
+            uniforms: USE_SOFT_SHADER
+                ? { uIntensity: { value: TREE_INTENSITY }, uPointScale: { value: 1.0 } }
+                : { uPointScale: { value: 1.0 } },
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             transparent: true
@@ -923,7 +1266,8 @@
             vertexShader: document.getElementById('vertexShader').textContent,
             fragmentShader: document.getElementById('fragmentShaderSoft').textContent,
             uniforms: {
-                uIntensity: { value: STAR_INTENSITY }
+                uIntensity: { value: STAR_INTENSITY },
+                uPointScale: { value: 1.0 }
             },
             blending: THREE.AdditiveBlending,
             depthWrite: false,
@@ -1085,7 +1429,7 @@
         // =========================================================================
         // --- 2.2. HỆ THỐNG 8 HỘP QUÀ QUANH CÂY & THIỆP CHÚC MỪNG (USE_GIFTS) ---
         // =========================================================================
-        const PAUSE_ON_HOVER = true; // Tạm dừng xoay cây khi con trỏ ở gần hộp quà
+        const PAUSE_ON_HOVER = true; // Tạm dừng xoay cây khi con trỏ ở gần hộp quà (VIỆC 3)
         const DEBUG_GIFTS = false;   // In log theo dõi trạng thái mở/đóng thiệp
 
         let modalState = 'idle'; // 'idle' | 'opening' | 'open' | 'closing'
@@ -1099,13 +1443,28 @@
         let closeAnimTimer = null;   // Timer đóng hoạt ảnh thiệp
         let safetyTimeout = null;    // Timer an toàn chống kẹt máy trạng thái
 
+        // VIỆC 1 & VIỆC 3: Biến chẩn đoán Phím H & Hệ số giảm tốc xoay cây
+        let isDiagEnabled = false;   // Bật/tắt công cụ chẩn đoán (Phím H, mặc định TẮT)
+        let giftSpinMult = 1.0;      // Hệ số tốc độ xoay (0 đến 1, mượt)
+        let isZoomFrozen = false;    // Đóng băng zoom khi giftSpinMult < 0.05
+        let lastClickMiss = null;    // Chẩn đoán click trượt: { x, y, t }
+
         // Đối tượng pointer dùng chung cho chuột và chạm (touch)
         const pointerState = {
             x: -1000,
             y: -1000,
             active: false,
-            source: 'mouse'
+            source: 'mouse',
+            lastMoveTime: 0
         };
+
+        // Chuột đứng yên quá POINTER_IDLE_MS thì không còn coi là live (không khóa tay)
+        function isPointerLive(now = performance.now()) {
+            if (pointerState.source === 'touch') {
+                return pointerState.active;
+            }
+            return pointerState.active && ((now - pointerState.lastMoveTime) < POINTER_IDLE_MS);
+        }
 
         const gifts = [];
         const giftClosedTextures = [];
@@ -1184,17 +1543,82 @@
 
         // Khởi tạo các hộp quà nếu bật USE_GIFTS
         if (USE_GIFTS) {
-            // Tải 16 textures (8 closed, 8 open) một lần duy nhất
+            // 1. Đo hộp nhìn thấy từ ảnh (đọc theo kích thước thực của ảnh texture)
+            const giftMetricsClosed = [];
+            const giftMetricsOpen = [];
+
+            function measureGiftTexture(image, defaultMetrics) {
+                if (!image) return defaultMetrics;
+                const mw = 128;
+                const mh = (image.width && image.height) ? Math.max(1, Math.round(mw * image.height / image.width)) : 160;
+                const mCanvas = document.createElement('canvas');
+                mCanvas.width = mw;
+                mCanvas.height = mh;
+                const mCtx = mCanvas.getContext('2d');
+                mCtx.drawImage(image, 0, 0, mw, mh);
+                try {
+                    const imgData = mCtx.getImageData(0, 0, mw, mh);
+                    const data = imgData.data;
+                    let minX = mw, maxX = -1, minY = mh, maxY = -1;
+                    for (let y = 0; y < mh; y++) {
+                        for (let x = 0; x < mw; x++) {
+                            const a = data[(y * mw + x) * 4 + 3];
+                            if (a > 24) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+                    if (maxX >= minX && maxY >= minY) {
+                        return {
+                            bodyCx: (minX + maxX + 1) / (2 * mw),
+                            bodyCy: 1.0 - ((minY + maxY + 1) / (2 * mh)), // Tính từ DƯỚI lên
+                            bodyW: (maxX - minX + 1) / mw,
+                            bodyH: (maxY - minY + 1) / mh
+                        };
+                    }
+                } catch (e) {
+                    console.warn('Không đọc được pixel texture hộp quà:', e);
+                }
+                return defaultMetrics;
+            }
+
+            // Tải 16 textures (8 closed, 8 open) một lần duy nhất kèm đo kích thước
             const maxAniso = renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 8;
             for (let i = 1; i <= 8; i++) {
-                const cTex = textureLoader.load(`assets/gift_closed_${i}.png`);
+                // Giá trị mặc định chuẩn bị sẵn (Closed: bodyCx~0.505, bodyCy~0.340, bodyW~0.715, bodyH~0.630)
+                const cMetrics = { bodyCx: 0.505, bodyCy: 0.340, bodyW: 0.715, bodyH: 0.630 };
+                // Open: bodyCx~0.555, bodyCy~0.444, bodyW~0.781, bodyH~0.838
+                const oMetrics = { bodyCx: 0.555, bodyCy: 0.444, bodyW: 0.781, bodyH: 0.838 };
+                giftMetricsClosed.push(cMetrics);
+                giftMetricsOpen.push(oMetrics);
+
+                const cTex = textureLoader.load(`assets/gift_closed_${i}.png`, (tex) => {
+                    const m = measureGiftTexture(tex.image, cMetrics);
+                    Object.assign(cMetrics, m);
+                    if (tex.image && tex.image.width && tex.image.height) {
+                        const aspect = tex.image.height / tex.image.width;
+                        gifts.forEach(g => {
+                            if (g.cfg.hop === i) {
+                                g.baseHeight = g.baseWidth * aspect;
+                                g.sprite.scale.set(g.baseWidth * g.currentHoverScale, g.baseHeight * g.currentHoverScale, 1);
+                                g.glowSprite.scale.set(g.baseWidth * g.currentHoverScale * 1.4, g.baseHeight * g.currentHoverScale * 1.4, 1);
+                            }
+                        });
+                    }
+                });
                 cTex.minFilter = THREE.LinearFilter;
                 cTex.generateMipmaps = false;
                 cTex.anisotropy = maxAniso;
                 if (renderer.outputEncoding) cTex.encoding = renderer.outputEncoding;
                 giftClosedTextures.push(cTex);
 
-                const oTex = textureLoader.load(`assets/gift_open_${i}.png`);
+                const oTex = textureLoader.load(`assets/gift_open_${i}.png`, (tex) => {
+                    const m = measureGiftTexture(tex.image, oMetrics);
+                    Object.assign(oMetrics, m);
+                });
                 oTex.minFilter = THREE.LinearFilter;
                 oTex.generateMipmaps = false;
                 oTex.anisotropy = maxAniso;
@@ -1234,23 +1658,23 @@
                     angleRad = THREE.MathUtils.degToRad(i * 72 + 18);
                     radius = (i % 2 === 0) ? 23 : 29;
                     y = -20; // Đáy hộp chạm y = -20
-                    baseWidth = 4.8;
-                    baseHeight = 4.8 * (640 / 512); // 6.0
+                    baseWidth = 4.8 * GIFT_SIZE_MULT;
+                    baseHeight = baseWidth * (640 / 512);
                     x = radius * Math.sin(angleRad);
                     z = radius * Math.cos(angleRad);
                 } else {
                     // 'treo' (3 hộp): idx = 5, 6, 7 -> i = 0, 1, 2
                     // y = 9, 0, -9; góc 40°, 160°, 280°
-                    // bán kính = bán kính nón tại y đó + 1.2
+                    // bán kính = bán kính nón tại y đó + 1.2 + (GIFT_SIZE_MULT - 1) * 0.8 để giữ khoảng hở với tán cây
                     const i = idx - 5;
                     const ys = [9, 0, -9];
                     const angles = [40, 160, 280];
                     y = ys[i];
                     angleRad = THREE.MathUtils.degToRad(angles[i]);
                     const coneRadius = (40 - (y + 20)) * 0.45;
-                    radius = coneRadius + 1.2;
-                    baseWidth = 3.2;
-                    baseHeight = 3.2 * (640 / 512); // 4.0
+                    radius = coneRadius + 1.2 + (GIFT_SIZE_MULT - 1) * 0.8;
+                    baseWidth = 3.2 * GIFT_SIZE_MULT;
+                    baseHeight = baseWidth * (640 / 512);
                     x = radius * Math.sin(angleRad);
                     z = radius * Math.cos(angleRad);
                 }
@@ -1284,6 +1708,42 @@
                 glowSprite.renderOrder = 21; // Đặt ngay sau hộp
                 treeContainer.add(glowSprite);
 
+                // Tạo sẵn phần tử DOM bong bóng gợi ý (đầy đủ và rút gọn mini)
+                let bubbleEl = null;
+                let bubbleInnerEl = null;
+                let bubbleMiniEl = null;
+                const bubbleTiltAngles = [-3, 2.5, -2, 3.5, -3.5, 2, -2.5, 3]; // Góc nghiêng nhẹ cố định theo ID
+
+                if (USE_GIFT_BUBBLES) {
+                    const bubbleContainer = document.getElementById('gift-bubbles-container');
+                    if (bubbleContainer) {
+                        bubbleEl = document.createElement('div');
+                        bubbleEl.className = 'gift-bubble';
+                        bubbleEl.id = `gift-bubble-${cfg.id}`;
+
+                        bubbleInnerEl = document.createElement('div');
+                        bubbleInnerEl.className = 'gift-bubble-inner';
+                        bubbleInnerEl.innerText = cfg.loiMoi;
+
+                        const tilt = bubbleTiltAngles[(cfg.id - 1) % bubbleTiltAngles.length];
+                        bubbleInnerEl.style.setProperty('--tilt', `${tilt}deg`);
+                        bubbleInnerEl.style.setProperty('--bob-delay', `${-((cfg.id - 1) * 0.35).toFixed(2)}s`);
+
+                        bubbleEl.appendChild(bubbleInnerEl);
+                        bubbleContainer.appendChild(bubbleEl);
+
+                        // Tạo sẵn phần tử bong bóng rút gọn (hình tròn 30px chứa emoji 🎁)
+                        bubbleMiniEl = document.createElement('div');
+                        bubbleMiniEl.className = 'gift-bubble-mini';
+                        bubbleMiniEl.id = `gift-bubble-mini-${cfg.id}`;
+                        bubbleMiniEl.innerText = '🎁';
+                        bubbleContainer.appendChild(bubbleMiniEl);
+                    } else if (!hasWarnedBubbleContainer) {
+                        console.warn('[gift-bubbles] Không tìm thấy #gift-bubbles-container khi khởi tạo.');
+                        hasWarnedBubbleContainer = true;
+                    }
+                }
+
                 gifts.push({
                     id: cfg.id,
                     cfg: cfg,
@@ -1302,7 +1762,29 @@
                     opacityFactor: 1.0,
                     selectRadius: 30,
                     lastHoverTime: 0, // Thời điểm gần nhất nằm trong vùng hover để ân hạn 250ms
-                    screenPx: new THREE.Vector2(-1000, -1000)
+                    screenPx: new THREE.Vector2(-1000, -1000),
+                    bodyWpx: 60,
+                    bodyHpx: 60,
+                    bodyTopPx: -1000,
+                    depth: 50,
+                    f: 0,
+                    metricsClosed: giftMetricsClosed[cfg.hop - 1],
+                    metricsOpen: giftMetricsOpen[cfg.hop - 1],
+                    // Thuộc tính bong bóng gợi ý (đầy đủ & mini)
+                    bubbleEl: bubbleEl,
+                    bubbleInnerEl: bubbleInnerEl,
+                    bubbleMiniEl: bubbleMiniEl,
+                    bubbleVisible: false,
+                    bubbleCurrentX: 0,
+                    bubbleCurrentY: 0,
+                    bubbleInitialized: false,
+                    miniVisible: false,
+                    miniCurrentX: 0,
+                    miniCurrentY: 0,
+                    miniInitialized: false,
+                    bubbleWidth: 0,
+                    bubbleHeight: 0,
+                    bubbleDiagStatus: 'BB: AN - KHONG CHON DUOC'
                 });
             });
         }
@@ -1319,21 +1801,23 @@
 
             // Các điểm cần nằm trong khung hình:
             // 1. Đỉnh ngôi sao
-            // 2. Các điểm thấp nhất của quà ở gốc (y = -20, bán kính 29, tại các góc quay về camera)
+            // 2. Các điểm thấp nhất của quà ở gốc (y = -20, bán kính 29 + nửa bề rộng hộp ngoài cùng)
+            const groundHalfW = 2.4 * GIFT_SIZE_MULT;
+            const outerGroundRadius = 29 + groundHalfW;
             const testPoints = [
                 new THREE.Vector3(0, starTopY, 0)
             ];
             for (let deg = 0; deg < 360; deg += 30) {
                 const rad = THREE.MathUtils.degToRad(deg);
-                testPoints.push(new THREE.Vector3(29 * Math.sin(rad), -20, 29 * Math.cos(rad)));
+                testPoints.push(new THREE.Vector3(outerGroundRadius * Math.sin(rad), -20, outerGroundRadius * Math.cos(rad)));
             }
 
             // Dịch hướng nhìn Y để cây cân giữa khung
             camera.position.y = 3.0;
             camera.lookAt(0, 3.0, 0);
 
-            // Bắt đầu từ z tối thiểu 50
-            camera.position.z = Math.max(50, camera.position.z);
+            // Bắt đầu từ z = 50 để vừa khít ở mọi tỉ lệ màn hình khi khởi tạo hoặc resize
+            camera.position.z = 50;
             camera.updateProjectionMatrix();
 
             // Lặp tăng khoảng cách camera lên 3% (tối đa 40 lần) cho tới khi mọi điểm có |x| <= 0.95 và |y| <= 0.92
@@ -1364,61 +1848,78 @@
         }
 
         // =========================================================================
-        // 4. HÀM TÍNH LẠI HIT-TEST VÀ CẬP NHẬT HOVER (updateHover, performHitTest)
+        // 4. LUẬT CHỌN HỘP QUÀ, TÍNH HIT-TEST & HOVER (VIỆC 2)
         // =========================================================================
         const _tempWorldPos = new THREE.Vector3();
         const _tempTreeWorldPos = new THREE.Vector3();
         const _tempCamWorldPos = new THREE.Vector3();
+        const _camRight = new THREE.Vector3();
+        const _camUp = new THREE.Vector3();
+        const _anchorWorld = new THREE.Vector3();
+        const _bodyWorldPos = new THREE.Vector3();
+        const _tempCamSpacePos = new THREE.Vector3();
 
-        // Hàm tính hit-test trực tiếp tại tọa độ chuột/chạm (không dùng hoveredId cũ, có ân hạn 250ms)
+        // VIỆC 2.1: Điều kiện hộp quà chọn được
+        // 1. Nằm trong khung hình, 2. Opacity >= 0.35 (thay vì 0.5), 3. Không có thiệp mở, 4. Không trong cooldown (600ms)
+        function isGiftSelectable(gift, now = performance.now()) {
+            if (giftModalActive) return { selectable: false, reason: 'THIEP DANG MO' };
+            if (now - lastCloseTime < 600) return { selectable: false, reason: 'COOLDOWN' };
+            if (isTreeTooSmall) return { selectable: false, reason: 'CAY NHO' };
+
+            const inScreen = (
+                gift.screenPx.x >= 0 && gift.screenPx.x <= window.innerWidth &&
+                gift.screenPx.y >= 0 && gift.screenPx.y <= window.innerHeight
+            );
+            if (!inScreen) return { selectable: false, reason: 'NGOAI KHUNG' };
+
+            if (gift.opacityFactor < 0.35) {
+                return { selectable: false, reason: `SAU CAY (op ${gift.opacityFactor.toFixed(2)})` };
+            }
+
+            return { selectable: true, reason: '' };
+        }
+
+        // Tính toán hit-test khi click/chạm trực tiếp trên canvas (có ân hạn 250ms)
         function performHitTest(clientX, clientY) {
             if (!USE_GIFTS || gifts.length === 0) return null;
             treeContainer.updateMatrixWorld(true);
 
             const now = performance.now();
-            const halfW = window.innerWidth * 0.5;
-            const halfH = window.innerHeight * 0.5;
+            let bestHitId = null;
+            let minHitDist = Infinity;
 
-            let directHitId = null;
-            let minDirectDist = Infinity;
-            let graceHitId = null;
-            let minGraceDist = Infinity;
-
+            // 1. Xét các hộp chọn được mà con trỏ nằm trong vòng chọn (hoặc vùng giữ 1.3x nếu đang hover)
+            // Nếu con trỏ nằm trong nhiều vòng thì chọn hộp có tâm GẦN con trỏ nhất
             for (let i = 0; i < gifts.length; i++) {
                 const gift = gifts[i];
-                // Cập nhật tọa độ chiếu mới nhất của hộp quà
-                gift.sprite.getWorldPosition(_tempWorldPos);
-                _tempWorldPos.project(camera);
-                const sx = (_tempWorldPos.x * halfW) + halfW;
-                const sy = (-(_tempWorldPos.y) * halfH) + halfH;
-                gift.screenPx.x = sx;
-                gift.screenPx.y = sy;
-
-                // Chỉ cho phép chọn quà đang quay về phía trước (opacityFactor >= 0.3)
-                if (gift.opacityFactor >= 0.3) {
-                    const dist = Math.hypot(clientX - sx, clientY - sy);
-                    const touchBonus = (pointerState.source === 'touch') ? 1.3 : 1.0;
-                    const r = gift.selectRadius * touchBonus;
-
-                    // 1. Trúng trực tiếp trong bán kính chọn (hệ số dung sai 1.15)
-                    if (dist <= r * 1.15 && dist < minDirectDist) {
-                        minDirectDist = dist;
-                        directHitId = gift.id;
-                    }
-
-                    // 2. Ân hạn 250ms nếu hộp quà vừa trôi khỏi vùng chọn
-                    if (gift.lastHoverTime && (now - gift.lastHoverTime <= 250)) {
-                        if (dist < minGraceDist) {
-                            minGraceDist = dist;
-                            graceHitId = gift.id;
-                        }
+                const check = isGiftSelectable(gift, now);
+                if (check.selectable) {
+                    const dist = Math.hypot(clientX - gift.screenPx.x, clientY - gift.screenPx.y);
+                    const maxR = (gift.id === hoveredGiftId) ? (gift.selectRadius * 1.3) : gift.selectRadius;
+                    if (dist <= maxR && dist < minHitDist) {
+                        minHitDist = dist;
+                        bestHitId = gift.id;
                     }
                 }
             }
 
-            if (directHitId !== null) return directHitId;
-            if (graceHitId !== null) return graceHitId;
-            return null;
+            if (bestHitId !== null) return bestHitId;
+
+            // 2. Ân hạn 250ms nếu hộp quà vừa xoay trôi khỏi vùng chọn trong 250ms qua
+            let graceHitId = null;
+            let minGraceDist = Infinity;
+            for (let i = 0; i < gifts.length; i++) {
+                const gift = gifts[i];
+                if (gift.opacityFactor >= 0.35 && gift.lastHoverTime && (now - gift.lastHoverTime <= 250)) {
+                    const dist = Math.hypot(clientX - gift.screenPx.x, clientY - gift.screenPx.y);
+                    if (dist < minGraceDist) {
+                        minGraceDist = dist;
+                        graceHitId = gift.id;
+                    }
+                }
+            }
+
+            return graceHitId;
         }
 
         function updateHover(delta = 0.016) {
@@ -1426,6 +1927,14 @@
 
             const now = performance.now();
             const t = clock.getElapsedTime();
+
+            // Kiểm tra ngưỡng scale cây quá nhỏ (hysteresis: tắt < 0.7, bật lại >= 0.75)
+            const treeScale = treeContainer.scale.x;
+            if (!isTreeTooSmall && treeScale < GIFT_MIN_SCALE) {
+                isTreeTooSmall = true;
+            } else if (isTreeTooSmall && treeScale >= GIFT_MIN_SCALE + 0.05) {
+                isTreeTooSmall = false;
+            }
 
             // Cập nhật ma trận thế giới của cây trước khi tính toán chiếu
             treeContainer.updateMatrixWorld(true);
@@ -1442,89 +1951,95 @@
             const halfW = window.innerWidth * 0.5;
             const halfH = window.innerHeight * 0.5;
 
-            // 1. Tính toán vị trí màn hình, độ mờ (phía sau cây) và bán kính chọn cho từng quà
+            // Vector right và up của camera lấy từ camera.matrixWorld (cột 0 và cột 1)
+            _camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+            _camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+
+            // 1. Tâm và kích thước hộp trên màn hình (thay cho điểm neo) (MỤC 2)
             gifts.forEach(gift => {
-                gift.sprite.getWorldPosition(_tempWorldPos);
+                // Điểm neo thế giới = vị trí thế giới của sprite (getWorldPosition)
+                gift.sprite.getWorldPosition(_anchorWorld);
 
                 // Vector ngang từ cây tới quà chia bán kính vòng quà
-                const giftVecX = (_tempWorldPos.x - _tempTreeWorldPos.x) / gift.radius;
-                const giftVecZ = (_tempWorldPos.z - _tempTreeWorldPos.z) / gift.radius;
-
-                // Tích vô hướng f
+                const giftVecX = (_anchorWorld.x - _tempTreeWorldPos.x) / gift.radius;
+                const giftVecZ = (_anchorWorld.z - _tempTreeWorldPos.z) / gift.radius;
                 const f = normCamX * giftVecX + normCamZ * giftVecZ;
+                gift.f = f;
 
-                // Opacity giảm mượt khi quay ra phía sau cây
-                gift.opacityFactor = smoothstep(-0.35, 0.15, f);
+                // Độ mờ quà ở rìa dùng smoothstep mượt: smoothstep(-0.55, 0.1, f)
+                gift.opacityFactor = smoothstep(-0.55, 0.1, f);
 
-                // Chiếu tâm sprite sang tọa độ màn hình pixel
-                _tempWorldPos.project(camera);
-                gift.screenPx.x = (_tempWorldPos.x * halfW) + halfW;
-                gift.screenPx.y = (-(_tempWorldPos.y) * halfH) + halfH;
+                // Lấy bản đo theo trạng thái hiện tại (gift.isOpen ? bản mở : bản đóng)
+                const m = gift.isOpen ? gift.metricsOpen : gift.metricsClosed;
 
-                // Tính bề rộng hiển thị theo pixel
-                const distToCam = camera.position.distanceTo(_tempWorldPos);
-                const vHeightAtDist = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * distToCam;
-                const pxWidth = (gift.baseWidth / (vHeightAtDist || 1)) * window.innerHeight;
+                // Kích thước thế giới hiện tại của sprite: w = baseWidth * currentHoverScale * treeContainer.scale.x
+                const worldScale = gift.currentHoverScale * treeContainer.scale.x;
+                const w = gift.baseWidth * worldScale;
+                const h = gift.baseHeight * worldScale;
 
-                // Bán kính chọn cơ bản
-                gift.baseSelectRadius = Math.max(28, 0.6 * pxWidth);
-            });
+                // Tâm thân hộp thế giới = anchor + right * ((bodyCx - sprite.center.x) * w) + up * ((bodyCy - sprite.center.y) * h)
+                const offsetX = (m.bodyCx - gift.sprite.center.x) * w;
+                const offsetY = (m.bodyCy - gift.sprite.center.y) * h;
+                _bodyWorldPos.copy(_anchorWorld)
+                    .addScaledVector(_camRight, offsetX)
+                    .addScaledVector(_camUp, offsetY);
 
-            // 2. Giới hạn bán kính chọn không vượt quá 0.45 lần khoảng cách tới quà gần nhất
-            gifts.forEach(gA => {
-                let minDistToOther = Infinity;
-                if (gA.opacityFactor >= 0.5) {
-                    gifts.forEach(gB => {
-                        if (gA.id !== gB.id && gB.opacityFactor >= 0.5) {
-                            const d = Math.hypot(gA.screenPx.x - gB.screenPx.x, gA.screenPx.y - gB.screenPx.y);
-                            if (d < minDistToOther) minDistToOther = d;
-                        }
-                    });
-                }
-                let r = Math.min(gA.baseSelectRadius, 0.45 * minDistToOther);
+                // Số pixel trên một đơn vị thế giới tại hộp: depth = khoảng cách theo trục nhìn camera
+                // Tính trước khi gọi project() vì project() ghi đè tọa độ NDC lên _bodyWorldPos
+                _tempCamSpacePos.copy(_bodyWorldPos).applyMatrix4(camera.matrixWorldInverse);
+                const depth = Math.max(0.1, -_tempCamSpacePos.z);
+                gift.depth = depth;
+
+                // Chiếu sang pixel, lưu vào gift.screenPx (tâm hộp thực tế nhìn thấy)
+                _bodyWorldPos.project(camera);
+                gift.screenPx.x = (_bodyWorldPos.x * halfW) + halfW;
+                gift.screenPx.y = (-(_bodyWorldPos.y) * halfH) + halfH;
+
+                const fovRad = THREE.MathUtils.degToRad(camera.fov);
+                const pxPerUnit = window.innerHeight / (2 * Math.tan(fovRad * 0.5) * depth);
+
+                // bodyWpx = bodyW * w * pxPerUnit, bodyHpx = bodyH * h * pxPerUnit
+                gift.bodyWpx = m.bodyW * w * pxPerUnit;
+                gift.bodyHpx = m.bodyH * h * pxPerUnit;
+                gift.bodyTopPx = gift.screenPx.y - gift.bodyHpx * 0.5;
+
+                // gift.selectRadius: tối thiểu 32px (36px với chạm), công thức thân hộp giữ nguyên
+                const minR = (pointerState.source === 'touch') ? 36 : 32;
+                let baseR = 0.5 * Math.hypot(gift.bodyWpx, gift.bodyHpx) + 12;
                 if (pointerState.source === 'touch') {
-                    r *= 1.3; // Chạm nhân 1.3
+                    baseR *= 1.3;
                 }
-                gA.selectRadius = r;
+                gift.selectRadius = Math.max(minR, baseR);
             });
 
-            // 3. Xác định quà hover & kiểm tra vùng đệm 1.6 lần bán kính để tạm dừng xoay cây
+            // 2. Xác định quà hover (VIỆC 2.2 & 2.3)
             let newHoveredId = null;
-            isNearAnyGift = false;
 
-            if (pointerState.active && !giftModalActive) {
-                // Kiểm tra xem con trỏ có ở gần hộp quà nào (trong 1.6x bán kính) không
-                gifts.forEach(g => {
-                    if (g.opacityFactor >= 0.4) {
-                        const dist = Math.hypot(pointerState.x - g.screenPx.x, pointerState.y - g.screenPx.y);
-                        if (dist <= g.selectRadius * 1.6) {
-                            isNearAnyGift = true;
-                        }
-                        if (dist <= g.selectRadius) {
-                            g.lastHoverTime = now; // Cập nhật thời điểm hover để ân hạn 250ms
-                        }
-                    }
-                });
-
-                // Kiểm tra hộp quà đang hover trước đó (hệ số giữ 1.25)
+            if (isPointerLive(now) && !giftModalActive && (now - lastCloseTime >= 600)) {
+                // VIỆC 2.3: Hysteresis: giữ hộp đang hover cho tới khi con trỏ rời xa quá 1.3 lần bán kính
                 if (hoveredGiftId !== null) {
                     const currentGift = gifts.find(g => g.id === hoveredGiftId);
-                    if (currentGift && currentGift.opacityFactor >= 0.4) {
-                        const distToHovered = Math.hypot(pointerState.x - currentGift.screenPx.x, pointerState.y - currentGift.screenPx.y);
-                        if (distToHovered <= currentGift.selectRadius * 1.25) {
-                            newHoveredId = hoveredGiftId;
+                    if (currentGift) {
+                        const check = isGiftSelectable(currentGift, now);
+                        if (check.selectable) {
+                            const distToHovered = Math.hypot(pointerState.x - currentGift.screenPx.x, pointerState.y - currentGift.screenPx.y);
+                            if (distToHovered <= currentGift.selectRadius * 1.3) {
+                                newHoveredId = hoveredGiftId;
+                            }
                         }
                     }
                 }
 
-                // Nếu chưa có hoặc đã rời xa, tìm quà hợp lệ gần nhất
+                // VIỆC 2.2: Nếu chưa có hoặc con trỏ đã rời xa > 1.3x bán kính:
+                // Nếu con trỏ nằm trong nhiều vòng thì chọn hộp có tâm GẦN con trỏ nhất
                 if (newHoveredId === null) {
-                    let bestDist = Infinity;
+                    let nearestDist = Infinity;
                     gifts.forEach(g => {
-                        if (g.opacityFactor >= 0.4) {
+                        const check = isGiftSelectable(g, now);
+                        if (check.selectable) {
                             const dist = Math.hypot(pointerState.x - g.screenPx.x, pointerState.y - g.screenPx.y);
-                            if (dist <= g.selectRadius && dist < bestDist) {
-                                bestDist = dist;
+                            if (dist <= g.selectRadius && dist < nearestDist) {
+                                nearestDist = dist;
                                 newHoveredId = g.id;
                             }
                         }
@@ -1534,12 +2049,18 @@
 
             hoveredGiftId = newHoveredId;
 
+            // Ghi nhận thời điểm hover để ân hạn 250ms
+            if (hoveredGiftId !== null) {
+                const hg = gifts.find(g => g.id === hoveredGiftId);
+                if (hg) hg.lastHoverTime = now;
+            }
+
             // Đổi con trỏ chuột
             if (renderer.domElement) {
                 renderer.domElement.style.cursor = (hoveredGiftId !== null && !giftModalActive) ? 'pointer' : 'default';
             }
 
-            // 4. Áp dụng hiệu ứng hover, mờ quà phía sau và đung đưa hộp treo
+            // 3. Áp dụng hiệu ứng hover, phóng to mượt, quầng sáng và đung đưa hộp treo
             gifts.forEach(gift => {
                 const isHovered = (hoveredGiftId === gift.id);
 
@@ -1576,6 +2097,508 @@
                     gift.glowSprite.material.rotation = rot;
                 }
             });
+
+            // 4. CẬP NHẬT BONG BÓNG GỢI Ý (Đầy đủ cho top BUBBLE_MAX + Rút gọn MINI cho hộp dư)
+            if (!USE_GIFT_BUBBLES) {
+                gifts.forEach(g => {
+                    g.bubbleDiagStatus = 'BB: AN - TAT';
+                    if (g.bubbleEl && g.bubbleVisible) {
+                        g.bubbleEl.classList.remove('active');
+                        g.bubbleVisible = false;
+                        g.bubbleInitialized = false;
+                    }
+                    if (g.bubbleMiniEl && g.miniVisible) {
+                        g.bubbleMiniEl.classList.remove('active');
+                        g.miniVisible = false;
+                        g.miniInitialized = false;
+                    }
+                });
+            } else {
+                const bubbleContainer = document.getElementById('gift-bubbles-container');
+                if (!bubbleContainer) {
+                    if (!hasWarnedBubbleContainer) {
+                        console.warn('[gift-bubbles] Không tìm thấy #gift-bubbles-container.');
+                        hasWarnedBubbleContainer = true;
+                    }
+                    gifts.forEach(g => {
+                        g.bubbleDiagStatus = 'BB: AN - KHONG CO PHAN TU';
+                        g.bubbleVisible = false;
+                        g.miniVisible = false;
+                    });
+                } else if (giftModalActive || (now - lastCloseTime < 600) || isTreeTooSmall) {
+                    // Ẩn toàn bộ bong bóng (cả đầy đủ lẫn mini) khi thiệp mở, cooldown hoặc cây quá nhỏ
+                    gifts.forEach(g => {
+                        if (!g.bubbleEl) {
+                            g.bubbleDiagStatus = 'BB: AN - KHONG CO PHAN TU';
+                        } else if (g.isOpen) {
+                            g.bubbleDiagStatus = 'BB: AN - DA MO';
+                        } else if (isTreeTooSmall) {
+                            g.bubbleDiagStatus = 'BB: AN - CAY NHO';
+                        } else {
+                            g.bubbleDiagStatus = 'BB: AN - THIEP MO';
+                        }
+                        if (g.bubbleEl && g.bubbleVisible) {
+                            g.bubbleEl.classList.remove('active');
+                            g.bubbleVisible = false;
+                            g.bubbleInitialized = false;
+                        }
+                        if (g.bubbleMiniEl && g.miniVisible) {
+                            g.bubbleMiniEl.classList.remove('active');
+                            g.miniVisible = false;
+                            g.miniInitialized = false;
+                        }
+                    });
+                } else {
+                    const bubbleMax = getBubbleMax();
+                    const candidateGifts = [];
+                    const TAIL_X = 22;     // Khoảng cách ngang từ mép trái tới đỉnh đuôi nhọn (bản đầy đủ)
+                    const MINI_SIZE = 30;  // Kích thước hình tròn bong bóng rút gọn
+                    const MINI_TAIL_X = 15; // Tâm đáy hình tròn mini
+
+                    gifts.forEach(g => {
+                        if (!g.bubbleEl) {
+                            if (!hasWarnedNullBubbleEl) {
+                                console.warn(`[gift-bubbles] bubbleEl bị null tại hộp #${g.id}.`);
+                                hasWarnedNullBubbleEl = true;
+                            }
+                            g.bubbleDiagStatus = 'BB: AN - KHONG CO PHAN TU';
+                            g.bubbleCandidate = false;
+                            return;
+                        }
+
+                        // Đo kích thước bong bóng ở scale 1 một lần
+                        if (!g.bubbleWidth || g.bubbleWidth === 0) {
+                            const rect = g.bubbleEl.getBoundingClientRect();
+                            g.bubbleWidth = rect.width || 150;
+                            g.bubbleHeight = rect.height || 44;
+                        }
+
+                        // Hộp đã mở rồi -> không bao giờ hiện bong bóng
+                        if (g.isOpen) {
+                            g.bubbleDiagStatus = 'BB: AN - DA MO';
+                            g.bubbleCandidate = false;
+                            return;
+                        }
+
+                        const check = isGiftSelectable(g, now);
+                        if (!check.selectable) {
+                            g.bubbleDiagStatus = 'BB: AN - KHONG CHON DUOC';
+                            g.bubbleCandidate = false;
+                            return;
+                        }
+
+                        // Tỉ lệ bong bóng: s = clamp(bodyWpx / 110, 0.6, 1.25). KHÔNG ẩn vì hộp nhỏ.
+                        const rawS = g.bodyWpx / 110;
+                        const s = Math.max(0.6, Math.min(1.25, rawS));
+                        if (
+                            !Number.isFinite(rawS) ||
+                            !Number.isFinite(s) ||
+                            !Number.isFinite(g.screenPx.x) ||
+                            !Number.isFinite(g.screenPx.y) ||
+                            !Number.isFinite(g.bodyTopPx) ||
+                            !Number.isFinite(g.bodyWpx)
+                        ) {
+                            g.bubbleDiagStatus = 'BB: AN - NAN';
+                            g.bubbleCandidate = false;
+                            return;
+                        }
+                        g.bubbleScale = s;
+
+                        // Hysteresis chống nhấp nháy:
+                        // Bắt đầu hiện khi opacity >= 0.5; chỉ ẩn khi opacity < 0.3 hoặc không còn chọn được
+                        const wasShown = g.bubbleVisible || g.miniVisible;
+                        if (!wasShown) {
+                            g.bubbleCandidate = (g.opacityFactor >= 0.5);
+                        } else {
+                            g.bubbleCandidate = (g.opacityFactor >= 0.3);
+                        }
+
+                        if (g.bubbleCandidate) {
+                            candidateGifts.push(g);
+                        } else {
+                            g.bubbleDiagStatus = 'BB: AN - KHONG CHON DUOC';
+                        }
+                    });
+
+                    // Ưu tiên hộp đang hover lên đầu, sau đó sắp xếp theo hệ số f giảm dần
+                    candidateGifts.sort((a, b) => {
+                        const aHov = (a.id === hoveredGiftId) ? 1 : 0;
+                        const bHov = (b.id === hoveredGiftId) ? 1 : 0;
+                        if (aHov !== bHov) return bHov - aHov;
+                        return b.f - a.f;
+                    });
+
+                    // Chọn tối đa BUBBLE_MAX cho bản đầy đủ (loại chồng nhau); tất cả ứng viên còn lại chuyển sang bản MINI
+                    const acceptedFull = [];
+                    const acceptedMini = [];
+                    const acceptedRects = [];
+
+                    candidateGifts.forEach(cand => {
+                        if (acceptedFull.length >= bubbleMax) {
+                            acceptedMini.push(cand);
+                            return;
+                        }
+
+                        const s = cand.bubbleScale;
+                        const bw = cand.bubbleWidth * s;
+                        const bh = cand.bubbleHeight * s;
+                        const tailTipY = cand.bodyTopPx - 4; // Đỉnh thân - 4px
+
+                        const tailTipX = cand.screenPx.x + 0.12 * cand.bodyWpx;
+                        let bx = tailTipX - TAIL_X * s;
+                        let by = tailTipY - bh;
+
+                        if (bx + bw > window.innerWidth - 8) {
+                            const tailTipX_flip = cand.screenPx.x - 0.12 * cand.bodyWpx;
+                            bx = tailTipX_flip - (cand.bubbleWidth - TAIL_X) * s;
+                        }
+                        bx = Math.max(8, Math.min(window.innerWidth - bw - 8, bx));
+                        by = Math.max(8, Math.min(window.innerHeight - bh - 8, by));
+
+                        if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bw) || !Number.isFinite(bh)) {
+                            cand.bubbleDiagStatus = 'BB: AN - NAN';
+                            return;
+                        }
+
+                        const rectCand = {
+                            left: bx,
+                            top: by,
+                            right: bx + bw,
+                            bottom: by + bh
+                        };
+
+                        let overlaps = false;
+                        for (let i = 0; i < acceptedRects.length; i++) {
+                            const r = acceptedRects[i];
+                            const noOverlap = (rectCand.right < r.left || rectCand.left > r.right || rectCand.bottom < r.top || rectCand.top > r.bottom);
+                            if (!noOverlap) {
+                                overlaps = true;
+                                break;
+                            }
+                        }
+
+                        if (overlaps) {
+                            acceptedMini.push(cand);
+                        } else {
+                            acceptedFull.push(cand);
+                            acceptedRects.push(rectCand);
+                            cand.bubbleDiagStatus = 'BB: HIEN';
+                        }
+                    });
+
+                    // Cập nhật DOM cho bản đầy đủ và bản rút gọn mini (làm mượt theo BUBBLE_TAU + chỉ ghi DOM khi đổi)
+                    const bubbleLerp = 1 - Math.exp(-delta / BUBBLE_TAU);
+                    gifts.forEach(gift => {
+                        if (!gift.bubbleEl) return;
+
+                        const showFull = acceptedFull.includes(gift);
+                        const showMini = !showFull && acceptedMini.includes(gift);
+
+                        // 1. Bản đầy đủ
+                        if (showFull) {
+                            const s = gift.bubbleScale;
+                            const bw = gift.bubbleWidth * s;
+                            const bh = gift.bubbleHeight * s;
+                            const tailTipY = gift.bodyTopPx - 4;
+
+                            let isFlip = false;
+                            const tailTipX = gift.screenPx.x + 0.12 * gift.bodyWpx;
+                            let targetX = tailTipX - TAIL_X * s;
+                            let targetY = tailTipY - bh;
+
+                            if (targetX + bw > window.innerWidth - 8) {
+                                isFlip = true;
+                                const tailTipX_flip = gift.screenPx.x - 0.12 * gift.bodyWpx;
+                                targetX = tailTipX_flip - (gift.bubbleWidth - TAIL_X) * s;
+                            }
+                            targetX = Math.max(8, Math.min(window.innerWidth - bw - 8, targetX));
+                            targetY = Math.max(8, Math.min(window.innerHeight - bh - 8, targetY));
+
+                            if (!Number.isFinite(targetX) || !Number.isFinite(targetY) || !Number.isFinite(s)) {
+                                gift.bubbleVisible = false;
+                                gift.bubbleInitialized = false;
+                                if (gift._lastActive !== false) {
+                                    gift.bubbleEl.classList.remove('active');
+                                    gift._lastActive = false;
+                                }
+                                gift.bubbleDiagStatus = 'BB: AN - NAN';
+                            } else {
+                                if (!gift.bubbleInitialized || !Number.isFinite(gift.bubbleCurrentX) || !Number.isFinite(gift.bubbleCurrentY)) {
+                                    gift.bubbleCurrentX = targetX;
+                                    gift.bubbleCurrentY = targetY;
+                                    gift.bubbleInitialized = true;
+                                } else {
+                                    gift.bubbleCurrentX += (targetX - gift.bubbleCurrentX) * bubbleLerp;
+                                    gift.bubbleCurrentY += (targetY - gift.bubbleCurrentY) * bubbleLerp;
+                                }
+
+                                if (!Number.isFinite(gift.bubbleCurrentX) || !Number.isFinite(gift.bubbleCurrentY)) {
+                                    gift.bubbleVisible = false;
+                                    gift.bubbleInitialized = false;
+                                    if (gift._lastActive !== false) {
+                                        gift.bubbleEl.classList.remove('active');
+                                        gift._lastActive = false;
+                                    }
+                                    gift.bubbleDiagStatus = 'BB: AN - NAN';
+                                } else {
+                                    gift.bubbleVisible = true;
+                                    const tfStr = `translate3d(${Math.round(gift.bubbleCurrentX)}px, ${Math.round(gift.bubbleCurrentY)}px, 0) scale(${s.toFixed(3)})`;
+                                    if (gift._lastTransform !== tfStr) {
+                                        gift.bubbleEl.style.transform = tfStr;
+                                        gift._lastTransform = tfStr;
+                                    }
+                                    if (gift._lastFlip !== isFlip) {
+                                        gift.bubbleEl.classList.toggle('flip', isFlip);
+                                        gift._lastFlip = isFlip;
+                                    }
+                                    if (gift._lastActive !== true) {
+                                        gift.bubbleEl.classList.add('active');
+                                        gift._lastActive = true;
+                                    }
+
+                                    const hsStr = (hoveredGiftId === gift.id) ? '1.08' : '1.0';
+                                    if (gift.bubbleInnerEl && gift._lastHoverScale !== hsStr) {
+                                        gift.bubbleInnerEl.style.setProperty('--hover-scale', hsStr);
+                                        gift._lastHoverScale = hsStr;
+                                    }
+                                }
+                            }
+                        } else {
+                            gift.bubbleVisible = false;
+                            if (gift._lastActive !== false) {
+                                gift.bubbleEl.classList.remove('active');
+                                gift._lastActive = false;
+                            }
+                            gift.bubbleInitialized = false;
+                        }
+
+                        // 2. Bản rút gọn MINI (30px tròn chứa 🎁)
+                        if (gift.bubbleMiniEl) {
+                            if (showMini) {
+                                const s = gift.bubbleScale;
+                                const mw = MINI_SIZE * s;
+                                const mh = MINI_SIZE * s;
+                                const tailTipY = gift.bodyTopPx - 4;
+                                const tailTipX = gift.screenPx.x + 0.12 * gift.bodyWpx;
+
+                                let targetX = tailTipX - MINI_TAIL_X * s;
+                                let targetY = tailTipY - mh;
+                                targetX = Math.max(8, Math.min(window.innerWidth - mw - 8, targetX));
+                                targetY = Math.max(8, Math.min(window.innerHeight - mh - 8, targetY));
+
+                                if (!Number.isFinite(targetX) || !Number.isFinite(targetY) || !Number.isFinite(s)) {
+                                    gift.miniVisible = false;
+                                    gift.miniInitialized = false;
+                                    if (gift._lastMiniActive !== false) {
+                                        gift.bubbleMiniEl.classList.remove('active');
+                                        gift._lastMiniActive = false;
+                                    }
+                                    gift.bubbleDiagStatus = 'BB: AN - NAN';
+                                } else {
+                                    if (!gift.miniInitialized || !Number.isFinite(gift.miniCurrentX) || !Number.isFinite(gift.miniCurrentY)) {
+                                        gift.miniCurrentX = targetX;
+                                        gift.miniCurrentY = targetY;
+                                        gift.miniInitialized = true;
+                                    } else {
+                                        gift.miniCurrentX += (targetX - gift.miniCurrentX) * bubbleLerp;
+                                        gift.miniCurrentY += (targetY - gift.miniCurrentY) * bubbleLerp;
+                                    }
+
+                                    if (!Number.isFinite(gift.miniCurrentX) || !Number.isFinite(gift.miniCurrentY)) {
+                                        gift.miniVisible = false;
+                                        gift.miniInitialized = false;
+                                        if (gift._lastMiniActive !== false) {
+                                            gift.bubbleMiniEl.classList.remove('active');
+                                            gift._lastMiniActive = false;
+                                        }
+                                        gift.bubbleDiagStatus = 'BB: AN - NAN';
+                                    } else {
+                                        gift.miniVisible = true;
+                                        gift.bubbleDiagStatus = 'BB: MINI';
+                                        const mTfStr = `translate3d(${Math.round(gift.miniCurrentX)}px, ${Math.round(gift.miniCurrentY)}px, 0) scale(${s.toFixed(3)})`;
+                                        if (gift._lastMiniTransform !== mTfStr) {
+                                            gift.bubbleMiniEl.style.transform = mTfStr;
+                                            gift._lastMiniTransform = mTfStr;
+                                        }
+                                        if (gift._lastMiniActive !== true) {
+                                            gift.bubbleMiniEl.classList.add('active');
+                                            gift._lastMiniActive = true;
+                                        }
+                                    }
+                                }
+                            } else {
+                                gift.miniVisible = false;
+                                if (gift._lastMiniActive !== false) {
+                                    gift.bubbleMiniEl.classList.remove('active');
+                                    gift._lastMiniActive = false;
+                                }
+                                gift.miniInitialized = false;
+                            }
+                        }
+                    });
+                }
+            }
+        }
+        // =========================================================================
+        // VIỆC 1: CÔNG CỤ CHẨN ĐOÁN VÙNG CHỌN HỘP QUÀ (PHÍM H)
+        // =========================================================================
+        function renderDiagnosticOverlay(delta, currentRotSpeedDeg) {
+            const diagCanvas = document.getElementById('diag-canvas');
+            if (!isDiagEnabled || !diagCanvas) return;
+
+            const diagCtx = diagCanvas.getContext('2d');
+            if (diagCanvas.width !== window.innerWidth || diagCanvas.height !== window.innerHeight) {
+                diagCanvas.width = window.innerWidth;
+                diagCanvas.height = window.innerHeight;
+            }
+            diagCtx.clearRect(0, 0, diagCanvas.width, diagCanvas.height);
+
+            const now = performance.now();
+
+            // 1. Vẽ vòng tròn vùng chọn thực tế và nhãn cho từng hộp quà (vẽ mờ khi cây quá nhỏ)
+            diagCtx.save();
+            if (isTreeTooSmall) {
+                diagCtx.globalAlpha = 0.25;
+            }
+            gifts.forEach(gift => {
+                const isHovered = (hoveredGiftId === gift.id);
+                const check = isGiftSelectable(gift, now);
+
+                let color = '#00ff88'; // Xanh lá = chọn được
+                let reason = '';
+
+                if (isHovered) {
+                    color = '#ffeb3b'; // Vàng = đang hover
+                } else if (!check.selectable) {
+                    color = '#ff3333'; // Đỏ = KHÔNG chọn được
+                    reason = check.reason;
+                } else if (isPointerLive(now)) {
+                    // Nếu con trỏ nằm trong vòng nhưng bị hộp khác gần hơn chiếm
+                    const dist = Math.hypot(pointerState.x - gift.screenPx.x, pointerState.y - gift.screenPx.y);
+                    if (dist <= gift.selectRadius && hoveredGiftId !== null && hoveredGiftId !== gift.id) {
+                        color = '#ff3333';
+                        reason = 'BI HOP KHAC CHAN';
+                    }
+                }
+
+                // Vẽ hình chữ nhật thân hộp nhìn thấy (tâm screenPx, kích thước bodyWpx x bodyHpx) bằng nét mảnh
+                if (gift.bodyWpx && gift.bodyHpx) {
+                    diagCtx.save();
+                    diagCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+                    diagCtx.lineWidth = 1;
+                    diagCtx.setLineDash([3, 3]);
+                    diagCtx.strokeRect(
+                        gift.screenPx.x - gift.bodyWpx * 0.5,
+                        gift.screenPx.y - gift.bodyHpx * 0.5,
+                        gift.bodyWpx,
+                        gift.bodyHpx
+                    );
+                    diagCtx.restore();
+                }
+
+                // Vẽ vòng tròn vùng chọn
+                diagCtx.beginPath();
+                diagCtx.arc(gift.screenPx.x, gift.screenPx.y, gift.selectRadius, 0, Math.PI * 2);
+                diagCtx.lineWidth = isHovered ? 3.5 : 2;
+                diagCtx.strokeStyle = color;
+                diagCtx.stroke();
+
+                // Điểm tâm hộp quà
+                diagCtx.beginPath();
+                diagCtx.arc(gift.screenPx.x, gift.screenPx.y, 3, 0, Math.PI * 2);
+                diagCtx.fillStyle = color;
+                diagCtx.fill();
+
+                // Tên hộp quà
+                diagCtx.font = 'bold 12px monospace';
+                diagCtx.textAlign = 'center';
+                diagCtx.fillStyle = color;
+                diagCtx.fillText(`[${gift.id}] ${gift.cfg.nhanVat}`, gift.screenPx.x, gift.screenPx.y - 8);
+
+                // Bán kính vùng chọn
+                diagCtx.font = '10px monospace';
+                diagCtx.fillText(`r=${Math.round(gift.selectRadius)}px`, gift.screenPx.x, gift.screenPx.y + 12);
+
+                // Trạng thái bong bóng gợi ý
+                const bbText = gift.bubbleDiagStatus || 'BB: AN - KHONG CHON DUOC';
+                diagCtx.font = 'bold 10px monospace';
+                diagCtx.fillStyle = (bbText === 'BB: HIEN') ? '#00e5ff' : (bbText === 'BB: MINI' ? '#ffd54f' : '#ffaa66');
+                diagCtx.fillText(bbText, gift.screenPx.x, gift.screenPx.y + 25);
+
+                // Nếu đỏ: hiện lý do ngắn dưới vòng tròn
+                if (reason) {
+                    diagCtx.font = 'bold 11px monospace';
+                    diagCtx.fillStyle = '#ff6666';
+                    diagCtx.fillText(reason, gift.screenPx.x, gift.screenPx.y + gift.selectRadius + 15);
+                }
+            });
+            diagCtx.restore();
+
+            // 2. Bảng thông số góc trên bên trái (chữ không dấu)
+            diagCtx.save();
+            const pad = 12;
+            const boxW = 290;
+            const boxH = 180;
+            const boxX = 20;
+            const boxY = 80;
+
+            diagCtx.fillStyle = 'rgba(0, 15, 25, 0.88)';
+            diagCtx.strokeStyle = 'rgba(0, 255, 136, 0.45)';
+            diagCtx.lineWidth = 1.5;
+            diagCtx.beginPath();
+            diagCtx.rect(boxX, boxY, boxW, boxH);
+            diagCtx.fill();
+            diagCtx.stroke();
+
+            diagCtx.font = 'bold 12px monospace';
+            diagCtx.textAlign = 'left';
+            diagCtx.fillStyle = '#00ff88';
+            diagCtx.fillText('=== CHAN DOAN HOP QUA (PHIM H) ===', boxX + pad, boxY + 22);
+
+            diagCtx.font = '11px monospace';
+            diagCtx.fillStyle = '#ffffff';
+            const activeBubbleIds = gifts.filter(g => g.bubbleVisible).map(g => g.id);
+            const activeBubbleElCount = gifts.filter(g => g.bubbleEl && g.bubbleEl.classList.contains('active')).length;
+            const currentBubbleMax = getBubbleMax();
+
+            diagCtx.fillText(`Toc do quay: ${currentRotSpeedDeg.toFixed(1)} deg/s`, boxX + pad, boxY + 44);
+            diagCtx.fillText(`currentScale: ${currentScale.toFixed(2)}`, boxX + pad, boxY + 64);
+            diagCtx.fillText(`id hover: ${hoveredGiftId !== null ? hoveredGiftId : 'none'}`, boxX + pad, boxY + 84);
+            diagCtx.fillText(`trang thai thiep: ${modalState}`, boxX + pad, boxY + 104);
+            diagCtx.fillText(`giftSpinMult: ${giftSpinMult.toFixed(2)}${isZoomFrozen ? ' [ZOOM FROZEN]' : ''}`, boxX + pad, boxY + 124);
+            diagCtx.fillText(`bong bong: [${activeBubbleIds.join(',')}]`, boxX + pad, boxY + 144);
+            diagCtx.fillText(`.active: ${activeBubbleElCount} / BUBBLE_MAX: ${currentBubbleMax}`, boxX + pad, boxY + 164);
+            diagCtx.restore();
+
+            // MỤC 4: Vẽ dấu chữ thập tại lastClickMiss trong 2 giây
+            if (lastClickMiss && (now - lastClickMiss.t < 2000)) {
+                const missElapsed = now - lastClickMiss.t;
+                const alpha = Math.max(0, 1.0 - (missElapsed / 2000));
+                diagCtx.save();
+                diagCtx.strokeStyle = `rgba(255, 60, 60, ${alpha.toFixed(2)})`;
+                diagCtx.lineWidth = 2;
+                const mx = lastClickMiss.x;
+                const my = lastClickMiss.y;
+
+                // Dấu chữ thập 20px
+                diagCtx.beginPath();
+                diagCtx.moveTo(mx - 10, my);
+                diagCtx.lineTo(mx + 10, my);
+                diagCtx.moveTo(mx, my - 10);
+                diagCtx.lineTo(mx, my + 10);
+                diagCtx.stroke();
+
+                // Vòng tròn nhỏ quanh tâm click trượt
+                diagCtx.beginPath();
+                diagCtx.arc(mx, my, 8, 0, Math.PI * 2);
+                diagCtx.stroke();
+
+                diagCtx.font = 'bold 11px monospace';
+                diagCtx.fillStyle = `rgba(255, 80, 80, ${alpha.toFixed(2)})`;
+                diagCtx.textAlign = 'left';
+                diagCtx.fillText(`MISS CLICK (${mx.toFixed(0)}, ${my.toFixed(0)})`, mx + 12, my + 4);
+                diagCtx.restore();
+            }
         }
 
         // =========================================================================
@@ -1843,6 +2866,7 @@
                 pointerState.y = e.clientY;
                 pointerState.active = true;
                 pointerState.source = e.pointerType || 'mouse';
+                pointerState.lastMoveTime = performance.now();
             });
 
             renderer.domElement.addEventListener('pointerleave', () => {
@@ -1862,11 +2886,30 @@
                 pointerState.y = e.clientY;
                 pointerState.active = true;
                 pointerState.source = e.pointerType || 'mouse';
+                pointerState.lastMoveTime = performance.now();
 
                 // Tính lại hit-test ngay lúc pointerdown, có ân hạn 250ms
                 const hitGiftId = performHitTest(e.clientX, e.clientY);
                 if (hitGiftId !== null) {
                     openGift(hitGiftId);
+                } else if (USE_GIFTS) {
+                    // MỤC 4: Chẩn đoán bấm trượt
+                    lastClickMiss = { x: e.clientX, y: e.clientY, t: performance.now() };
+                    if (DEBUG_GIFTS && gifts.length > 0) {
+                        let nearestGift = null;
+                        let minD = Infinity;
+                        gifts.forEach(g => {
+                            const d = Math.hypot(e.clientX - g.screenPx.x, e.clientY - g.screenPx.y);
+                            if (d < minD) {
+                                minD = d;
+                                nearestGift = g;
+                            }
+                        });
+                        if (nearestGift) {
+                            const check = isGiftSelectable(nearestGift, performance.now());
+                            console.log(`[gift click miss] Hộp gần nhất: #${nearestGift.id} (${nearestGift.cfg.nhanVat}), khoảng cách: ${minD.toFixed(1)}px, bán kính: ${nearestGift.selectRadius.toFixed(1)}px, lý do: ${check.selectable ? 'CLICK NGOÀI BÁN KÍNH CHỌN' : check.reason}`);
+                        }
+                    }
                 }
             });
 
@@ -3077,8 +4120,18 @@
         }
 
 
-        // --- 5. LOGIC ANIMATION & HAND CONTROL (GIỮ NGUYÊN) ---
+        // --- 5. LOGIC ANIMATION & HAND CONTROL ---
         let targetScale = 1; let currentScale = 1; let targetRotY = 0; let targetRotX = 0.1;
+        const SCALE_RESET_DELAY = 3.0; // Giây không thấy tay liên tục trước khi tự về 1.0
+        const SCALE_RESET_TAU = 0.5;   // Hằng số thời gian làm mượt về 1.0 (giây)
+        let noHandStartTime = null;    // Thời điểm bắt đầu mất dấu tay (performance.now())
+        let handLostLastTime = null;   // Thời điểm khung mất tay gần nhất (tính dt sau grace 300ms)
+        let isHandVisible = false;     // Có đang thấy tay hay không
+
+        // Hàm vùng chết cho xoay theo tay: deadzone(v, d) = sign(v) * max(0, |v| - d)
+        function deadzone(v, d) {
+            return Math.sign(v) * Math.max(0, Math.abs(v) - d);
+        }
 
         // Khung camera preview và các phần tử UI
         const statusText = document.getElementById('statusText');
@@ -3093,11 +4146,11 @@
             previewContainer.classList.toggle('minimized');
         });
 
-        // Bộ lọc EMA làm mượt tín hiệu (alpha = 0.35)
+        // Bộ lọc EMA làm mượt tín hiệu theo thời gian (EMA_TAU)
         let emaDist = null;
         let emaPalmX = null;
         let emaPalmY = null;
-        const EMA_ALPHA = 0.35;
+        let lastResultTime = null;
 
         // Đồng hồ tính delta time
         const clock = new THREE.Clock();
@@ -3108,14 +4161,96 @@
         let frameCount = 0;
         let currentFps = 60;
 
+        // --- CHẤT LƯỢNG CHỌN MỘT LẦN (QUALITY_AUTO hoặc tham số URL ?q=high|medium|low) ---
+        const QUALITY_MAP = { high: 120000, medium: 90000, low: 60000 };
+        let qualityLevel = 'high';
+        let activeTreeParticleCount = 120000;
+        let qualityDecided = false;
+        let qualityMeasureStart = performance.now();
+        let qualityFpsSamples = [];
+        let lastQualitySampleTime = 0;
+        let qualityFrameCount = 0;
+
+        function applyQualityLevel(level) {
+            const safeLevel = QUALITY_MAP[level] ? level : 'high';
+            qualityLevel = safeLevel;
+            activeTreeParticleCount = QUALITY_MAP[safeLevel];
+            treeParticles.geometry.setDrawRange(0, activeTreeParticleCount);
+            qualityDecided = true;
+        }
+
+        const SOFTWARE_RENDER_MSG = "Trình duyệt đang vẽ bằng CPU nên hình sẽ bị giật. Hãy bật tăng tốc đồ họa: mở Chrome, vào Cài đặt, chọn Hệ thống, bật 'Dùng tăng tốc đồ họa khi có sẵn', rồi khởi động lại Chrome.";
+        const SLOW_HAND_MSG = "Máy hơi chậm nên cử chỉ tay có thể bị trễ. Bạn có thể bấm nút 📷 để tắt camera và dùng chuột hoặc chạm.";
+        const toastEl = document.getElementById('app-toast');
+        const toastTextEl = document.getElementById('app-toast-text');
+        const toastCloseBtn = document.getElementById('app-toast-close');
+        let toastTimer = null;
+        let hasShownSlowHandToast = false;
+        let handInferWindow = []; // Lưu mẫu { t, ms } trong 3 giây gần nhất
+
+        function hideToast() {
+            if (toastTimer) {
+                clearTimeout(toastTimer);
+                toastTimer = null;
+            }
+            if (toastEl) toastEl.classList.remove('show');
+        }
+        function showToast(msg, durationMs = 12000) {
+            if (!toastEl || !toastTextEl) return;
+            toastTextEl.textContent = msg;
+            toastEl.classList.add('show');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(hideToast, durationMs);
+        }
+        if (toastCloseBtn) {
+            toastCloseBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                hideToast();
+            });
+        }
+
+        // Kiểm tra tham số URL ?q=high|medium|low và phát hiện vẽ bằng CPU
+        const qOverride = getParam('q');
+        if (qOverride && QUALITY_MAP[qOverride.toLowerCase()]) {
+            applyQualityLevel(qOverride.toLowerCase());
+        } else if (isSoftwareRender) {
+            applyQualityLevel('low');
+            HAND_RATE_HZ = 10;
+            showToast(SOFTWARE_RENDER_MSG, 12000);
+        } else if (!QUALITY_AUTO) {
+            applyQualityLevel('high');
+        }
+        // Nếu có cả ?q=... lẫn isSoftwareRender thì vẫn hạ HAND_RATE_HZ và cảnh báo
+        if (isSoftwareRender && qOverride && QUALITY_MAP[qOverride.toLowerCase()]) {
+            HAND_RATE_HZ = 10;
+            showToast(SOFTWARE_RENDER_MSG, 12000);
+        }
+
+        // Biến bảng đo hiệu năng (Phím P, mặc định TẮT)
+        let isPerfVisible = false;
+        const perfPanel = document.getElementById('perf-panel');
+        const perfBody = document.getElementById('perf-body');
+        let lastPerfUpdate = 0;
+        let lastFrameTimestamp = 0;
+        let frameTimesWindow = [];
+        let jsTimeSum = 0;
+        let renderTimeSum = 0;
+        let perfFrameCount = 0;
+        let handInferMsSum = 0;
+        let handInferCount = 0;
+        let handResultTimestamps = [];
+
         const debugPanel = document.getElementById('debug-panel');
         const dbgFps = document.getElementById('dbg-fps');
+        const dbgQuality = document.getElementById('dbg-quality');
+        const dbgTreeParticles = document.getElementById('dbg-tree-particles');
         const dbgState = document.getElementById('dbg-state');
         const dbgDir = document.getElementById('dbg-dir');
         const dbgProg = document.getElementById('dbg-prog');
         const dbgGifts = document.getElementById('dbg-gifts');
         const dbgParticles = document.getElementById('dbg-particles');
         const dbgSource = document.getElementById('dbg-source');
+        let lastPreviewZoomText = '';
 
         window.addEventListener('keydown', (e) => {
             // Không kích hoạt khi đang gõ text trong input nếu có
@@ -3127,6 +4262,21 @@
                 isDebugVisible = !isDebugVisible;
                 if (debugPanel) {
                     debugPanel.style.display = isDebugVisible ? 'block' : 'none';
+                }
+            } else if (e.key === 'p' || e.key === 'P') {
+                isPerfVisible = !isPerfVisible;
+                if (perfPanel) {
+                    perfPanel.style.display = isPerfVisible ? 'block' : 'none';
+                }
+                if (isPerfVisible && isSoftwareRender) {
+                    showToast(SOFTWARE_RENDER_MSG, 12000);
+                }
+            } else if (e.key === 'h' || e.key === 'H') {
+                // VIỆC 1: Phím H bật/tắt canvas chẩn đoán vùng chọn hộp quà
+                isDiagEnabled = !isDiagEnabled;
+                const diagCanvas = document.getElementById('diag-canvas');
+                if (diagCanvas) {
+                    diagCanvas.style.display = isDiagEnabled ? 'block' : 'none';
                 }
             } else if (e.key === 'Escape' || e.key === 'Esc') {
                 if (giftModalActive) {
@@ -3146,9 +4296,39 @@
                 lastFpsUpdate = now;
             }
 
+            // Đo chất lượng MỘT LẦN: bắt đầu ở giây thứ 4, đo trong 3 giây (4s..7s), lấy FPS trung vị
+            if (!qualityDecided) {
+                const elapsedMs = now - qualityMeasureStart;
+                if (elapsedMs >= 4000 && elapsedMs < 7000) {
+                    qualityFrameCount++;
+                    if (lastQualitySampleTime === 0) lastQualitySampleTime = now;
+                    if (now - lastQualitySampleTime >= 250) {
+                        const sampleFps = (qualityFrameCount * 1000) / (now - lastQualitySampleTime);
+                        qualityFpsSamples.push(sampleFps);
+                        qualityFrameCount = 0;
+                        lastQualitySampleTime = now;
+                    }
+                } else if (elapsedMs >= 7000) {
+                    if (qualityFpsSamples.length > 0) {
+                        qualityFpsSamples.sort((a, b) => a - b);
+                        const mid = Math.floor(qualityFpsSamples.length / 2);
+                        const medianFps = (qualityFpsSamples.length % 2 === 0)
+                            ? (qualityFpsSamples[mid - 1] + qualityFpsSamples[mid]) * 0.5
+                            : qualityFpsSamples[mid];
+                        if (medianFps >= 45) applyQualityLevel('high');
+                        else if (medianFps >= 30) applyQualityLevel('medium');
+                        else applyQualityLevel('low');
+                    } else {
+                        applyQualityLevel(currentFps >= 45 ? 'high' : (currentFps >= 30 ? 'medium' : 'low'));
+                    }
+                }
+            }
+
             if (!isDebugVisible || !debugPanel) return;
 
             dbgFps.innerText = currentFps;
+            if (dbgQuality) dbgQuality.innerText = qualityLevel;
+            if (dbgTreeParticles) dbgTreeParticles.innerText = activeTreeParticleCount;
             dbgState.innerText = santaState;
             dbgDir.innerText = (santaDirection === 1) ? "Trái ➔ Phải" : "Phải ➔ Trái";
 
@@ -3190,48 +4370,192 @@
 
         function animate() {
             requestAnimationFrame(animate);
+            const animStartNow = performance.now();
             const delta = Math.min(clock.getDelta(), 0.1);
+            const pointerLiveNow = isPointerLive(animStartNow);
+
+            let currentRotSpeedDeg = 0;
 
             if (USE_GIFTS) {
-                // Tự động xoay cây: tạm dừng mượt về 0 trong 0.25s khi hover gần hộp quà hoặc chạm; khôi phục trong 0.6s
-                const isTouchDown = (pointerState.active && pointerState.source === 'touch');
-                const shouldPause = giftModalActive || (PAUSE_ON_HOVER && (isNearAnyGift || hoveredGiftId !== null || isTouchDown));
-
-                const targetAutoSpeed = shouldPause ? 0.0 : 0.0015;
-                const blendDuration = shouldPause ? 0.25 : 0.6;
-                const blendFactor = Math.min(1.0, delta / blendDuration);
-
-                treeAutoRotSpeed += (targetAutoSpeed - treeAutoRotSpeed) * blendFactor;
-                treeContainer.rotation.y += treeAutoRotSpeed;
-
-                // Khi thiệp đang mở: bỏ qua điều khiển xoay/zoom bằng cử chỉ tay
-                if (!giftModalActive) {
-                    currentScale += (targetScale - currentScale) * 0.1;
-                    treeContainer.scale.set(currentScale, currentScale, currentScale);
-                    treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * 0.08;
-                    treeContainer.rotation.y += (targetRotY * 0.04);
+                // Dừng cây khi thiệp mở hoặc con trỏ LIVE đang ở gần hộp phía trước (chuột đỗ > 1.2s KHÔNG khóa tay)
+                let shouldPauseSpin = false;
+                let pauseReasonIsPointerOrModal = false;
+                if (giftModalActive) {
+                    shouldPauseSpin = true;
+                    pauseReasonIsPointerOrModal = true;
+                } else if (PAUSE_ON_HOVER && pointerLiveNow) {
+                    if (hoveredGiftId !== null) {
+                        shouldPauseSpin = true;
+                        pauseReasonIsPointerOrModal = true;
+                    } else {
+                        for (let i = 0; i < gifts.length; i++) {
+                            const g = gifts[i];
+                            if (g.opacityFactor >= 0.35) {
+                                const dist = Math.hypot(pointerState.x - g.screenPx.x, pointerState.y - g.screenPx.y);
+                                if (dist <= g.selectRadius * 1.8) {
+                                    shouldPauseSpin = true;
+                                    pauseReasonIsPointerOrModal = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
+
+                // Khi điều kiện đúng: giftSpinMult giảm mượt về 0 trong 0.2 giây; khi sai: tăng mượt về 1 trong 0.5 giây
+                if (PAUSE_ON_HOVER) {
+                    const targetSpin = shouldPauseSpin ? 0.0 : 1.0;
+                    const spinDuration = shouldPauseSpin ? 0.2 : 0.5;
+                    giftSpinMult += (targetSpin - giftSpinMult) * Math.min(1.0, delta / spinDuration);
+                } else {
+                    giftSpinMult = giftModalActive ? 0.0 : 1.0;
+                }
+
+                // isZoomFrozen CHỈ bật khi giftSpinMult < 0.05 VÀ lý do dừng là con trỏ live hoặc thiệp đang mở
+                if (giftSpinMult < 0.05 && pauseReasonIsPointerOrModal) {
+                    isZoomFrozen = true;
+                } else if (giftSpinMult > 0.3 || !pauseReasonIsPointerOrModal) {
+                    isZoomFrozen = false;
+                }
+
+                // (a) Tự xoay nhân giftSpinMult (làm mượt theo thời gian)
+                const autoRotDelta = 0.09 * delta * giftSpinMult;
+                treeContainer.rotation.y += autoRotDelta;
+
+                // (b) Quay theo tay nhân giftSpinMult (làm mượt theo thời gian)
+                let handRotDelta = 0;
+                if (!giftModalActive) {
+                    handRotDelta = targetRotY * 2.4 * delta * giftSpinMult;
+                    treeContainer.rotation.y += handRotDelta;
+                    treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * (1 - Math.exp(-delta / SMOOTH_TAU_ROT));
+
+                    // Tự động đưa targetScale về 1.0 khi không thấy tay liên tục > SCALE_RESET_DELAY (1.5s)
+                    if (!isZoomFrozen && noHandStartTime !== null && (performance.now() - noHandStartTime) >= SCALE_RESET_DELAY * 1000) {
+                        const resetAlpha = 1 - Math.exp(-delta / SCALE_RESET_TAU);
+                        targetScale += (1.0 - targetScale) * resetAlpha;
+                        if (Math.abs(1.0 - targetScale) < 0.001) targetScale = 1.0;
+                    }
+
+                    // (c) Zoom mượt về targetScale theo thời gian
+                    currentScale += (targetScale - currentScale) * (1 - Math.exp(-delta / SMOOTH_TAU_SCALE));
+                    treeContainer.scale.set(currentScale, currentScale, currentScale);
+                }
+
+                // Tính tốc độ quay hiện tại (độ/giây) cho chẩn đoán H
+                currentRotSpeedDeg = (Math.abs(autoRotDelta + handRotDelta) / Math.max(0.0001, delta)) * (180 / Math.PI);
 
                 // Cập nhật hệ thống quà, quầng sáng và hạt lấp lánh
                 updateHover(delta);
                 updateGiftSparks(delta);
             } else {
-                treeContainer.rotation.y += 0.0015;
-                currentScale += (targetScale - currentScale) * 0.1;
+                treeContainer.rotation.y += 0.09 * delta;
+                currentScale += (targetScale - currentScale) * (1 - Math.exp(-delta / SMOOTH_TAU_SCALE));
                 treeContainer.scale.set(currentScale, currentScale, currentScale);
-                treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * 0.08;
-                treeContainer.rotation.y += (targetRotY * 0.04);
+                treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * (1 - Math.exp(-delta / SMOOTH_TAU_ROT));
+                treeContainer.rotation.y += targetRotY * 2.4 * delta;
             }
+
+            // Cập nhật kích thước hạt theo zoom và pixel ratio (chống cháy trắng khi thu nhỏ)
+            const ps = USE_ZOOM_POINT_SCALE
+                ? (RENDER_PR / (window.devicePixelRatio || 1)) * Math.max(0.35, treeContainer.scale.x)
+                : 1.0;
+            particleMaterial.uniforms.uPointScale.value = ps;
+            starParticleMaterial.uniforms.uPointScale.value = ps;
 
             animateSnow();
             animateSanta(delta);
             animateTreeStar(delta); // Cập nhật hoạt ảnh ngôi sao đỉnh cây
             if (previewZoom) {
-                previewZoom.innerText = "Zoom: " + currentScale.toFixed(2);
+                const zoomText = "Zoom: " + currentScale.toFixed(2);
+                if (zoomText !== lastPreviewZoomText) {
+                    previewZoom.innerText = zoomText;
+                    lastPreviewZoomText = zoomText;
+                }
             }
 
-            updateDebugPanel(performance.now());
+            const preRenderNow = performance.now();
+            updateDebugPanel(preRenderNow);
+            const jsElapsed = preRenderNow - animStartNow;
             renderer.render(scene, camera);
+            const postRenderNow = performance.now();
+            const renderElapsed = postRenderNow - preRenderNow;
+
+            // VIỆC 1: Vẽ canvas chẩn đoán vùng chọn hộp quà (Phím H)
+            if (USE_GIFTS) {
+                renderDiagnosticOverlay(delta, currentRotSpeedDeg);
+            }
+
+            // Bảng đo hiệu năng (Phím P): chỉ tính và cập nhật DOM 4 lần/giây khi đang bật
+            if (isPerfVisible && perfBody) {
+                if (lastFrameTimestamp > 0) {
+                    frameTimesWindow.push(animStartNow - lastFrameTimestamp);
+                }
+                lastFrameTimestamp = animStartNow;
+                jsTimeSum += jsElapsed;
+                renderTimeSum += renderElapsed;
+                perfFrameCount++;
+
+                if (postRenderNow - lastPerfUpdate >= 250) {
+                    let avgFt = 0, maxFt = 0;
+                    if (frameTimesWindow.length > 0) {
+                        let sum = 0;
+                        for (let i = 0; i < frameTimesWindow.length; i++) {
+                            const ft = frameTimesWindow[i];
+                            sum += ft;
+                            if (ft > maxFt) maxFt = ft;
+                        }
+                        avgFt = sum / frameTimesWindow.length;
+                    }
+                    const avgJs = perfFrameCount > 0 ? (jsTimeSum / perfFrameCount) : 0;
+                    const avgRen = perfFrameCount > 0 ? (renderTimeSum / perfFrameCount) : 0;
+                    const avgInfer = handInferCount > 0 ? (handInferMsSum / handInferCount) : 0;
+
+                    // Lọc mốc kết quả tay trong 1 giây gần nhất để tính Hz
+                    const cutoff = postRenderNow - 1000;
+                    while (handResultTimestamps.length > 0 && handResultTimestamps[0] < cutoff) {
+                        handResultTimestamps.shift();
+                    }
+                    while (handSendTimestamps.length > 0 && handSendTimestamps[0] < cutoff) {
+                        handSendTimestamps.shift();
+                    }
+                    const handHz = handResultTimestamps.length;
+                    const handSendHz = handSendTimestamps.length;
+                    const sampleAge = (lastResultTime !== null) ? Math.round(postRenderNow - lastResultTime) : -1;
+                    const infoR = renderer.info.render;
+                    const infoM = renderer.info.memory;
+                    const handLine = (activeHandMode === 'worker')
+                        ? `Tay: worker GPU | infer tb: ${lastHandAvgInferMs.toFixed(1)} ms | gui: ${handSendHz} Hz | nhan: ${handHz} Hz | tuoi: ${sampleAge >= 0 ? sampleAge + ' ms' : 'n/a'}`
+                        : `Tay: ${handModeLabel} | interval: ${Math.round(lastHandIntervalMs)}ms | infer tb: ${lastHandAvgInferMs.toFixed(1)}ms | rate: ${HAND_RATE_HZ}Hz`;
+                    const fbText = fallbackLog.length > 0 ? fallbackLog.join(' -> ') : 'none';
+
+                    perfBody.textContent =
+                        `GPU: ${gpuNameShort}\n` +
+                        `Ve bang: ${isSoftwareRender ? 'CPU (phan mem)' : 'GPU that'}\n` +
+                        `params: ${activeUrlParamsText}\n` +
+                        `FPS: ${currentFps} | ft avg: ${avgFt.toFixed(1)}ms max: ${maxFt.toFixed(1)}ms\n` +
+                        `JS (no render): ${avgJs.toFixed(2)}ms | render CPU: ${avgRen.toFixed(2)}ms\n` +
+                        `calls: ${infoR.calls} | pts: ${infoR.points} | tri: ${infoR.triangles} | tex: ${infoM.textures}\n` +
+                        `${handLine}\n` +
+                        `Fallback: ${fbText}\n` +
+                        `hand infer: ${avgInfer.toFixed(1)}ms | nhan: ${handHz}Hz | age: ${sampleAge >= 0 ? sampleAge + 'ms' : 'n/a'}\n` +
+                        `thay tay: ${isHandVisible ? 'CO' : 'KHONG'} | ptrLive: ${pointerLiveNow ? 'CO' : 'KHONG'}\n` +
+                        `spinMult: ${giftSpinMult.toFixed(2)} | zoomFrozen: ${isZoomFrozen ? 'CO' : 'KHONG'}\n` +
+                        `quality: ${qualityLevel} | hat: ${activeTreeParticleCount}`;
+
+                    // Giữ cửa sổ frame time ~1 giây (giới hạn 120 mẫu)
+                    if (frameTimesWindow.length > 120) {
+                        frameTimesWindow = frameTimesWindow.slice(frameTimesWindow.length - 60);
+                    }
+                    jsTimeSum = 0;
+                    renderTimeSum = 0;
+                    perfFrameCount = 0;
+                    handInferMsSum = 0;
+                    handInferCount = 0;
+                    lastPerfUpdate = postRenderNow;
+                }
+            } else {
+                lastFrameTimestamp = 0;
+            }
         }
 
         // Chạy fitFrame() khởi tạo kích thước khung hình
@@ -3245,19 +4569,68 @@
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(RENDER_PR);
             if (USE_GIFTS) {
                 fitFrame();
+                const diagCanvas = document.getElementById('diag-canvas');
+                if (diagCanvas) {
+                    diagCanvas.width = window.innerWidth;
+                    diagCanvas.height = window.innerHeight;
+                }
             }
             updateSantaSize();
         });
 
-        // --- 6. MEDIAPIPE HANDS (GIỮ NGUYÊN) ---
+        // --- 6. MEDIAPIPE HANDS (TỐI ƯU NHẸ HƠN & EMA THEO THỜI GIAN) ---
         function onResults(results) {
-            // Luôn vẽ khung hình webcam lên canvas preview ở mọi lần gọi (kể cả khi không có tay)
-            previewCtx.save();
-            previewCtx.drawImage(results.image, 0, 0, previewCanvas.width, previewCanvas.height);
+            const isPreviewMinimized = previewContainer && previewContainer.classList.contains('minimized');
+            if (!isPreviewMinimized) {
+                previewCtx.save();
+                previewCtx.drawImage(results.image, 0, 0, previewCanvas.width, previewCanvas.height);
+            }
+
+            const nowMs = performance.now();
+            const inferMs = Number.isFinite(results.inferMs)
+                ? results.inferMs
+                : ((handSendTime !== null) ? (nowMs - handSendTime) : null);
+            if (Number.isFinite(results.interval)) {
+                lastHandIntervalMs = results.interval;
+            }
+            if (Number.isFinite(results.avgInferMs)) {
+                lastHandAvgInferMs = results.avgInferMs;
+            } else if (inferMs !== null && Number.isFinite(inferMs) && inferMs >= 0) {
+                lastHandAvgInferMs = (lastHandAvgInferMs === 0) ? inferMs : (lastHandAvgInferMs * 0.8 + inferMs * 0.2);
+            }
+            if (inferMs !== null && Number.isFinite(inferMs) && inferMs >= 0) {
+                if (isPerfVisible) {
+                    handInferMsSum += inferMs;
+                    handInferCount++;
+                }
+                // Theo dõi trung bình handInferMs 3 giây gần nhất để cảnh báo máy chậm
+                if (cameraEnabled && !hasShownSlowHandToast) {
+                    handInferWindow.push({ t: nowMs, ms: inferMs });
+                    const cutoff3s = nowMs - 3000;
+                    while (handInferWindow.length > 0 && handInferWindow[0].t < cutoff3s) {
+                        handInferWindow.shift();
+                    }
+                    if (handInferWindow.length >= 5 && (nowMs - handInferWindow[0].t) >= 2500) {
+                        let s = 0;
+                        for (let i = 0; i < handInferWindow.length; i++) s += handInferWindow[i].ms;
+                        if ((s / handInferWindow.length) > 70) {
+                            hasShownSlowHandToast = true;
+                            showToast(SLOW_HAND_MSG, 12000);
+                        }
+                    }
+                }
+            }
+            if (isPerfVisible) {
+                handResultTimestamps.push(nowMs);
+            }
 
             if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                isHandVisible = true;
+                noHandStartTime = null;   // Tay xuất hiện lại thì hủy ngay bộ đếm reset scale
+                handLostLastTime = null;  // Hủy bộ đếm mất tay grace
                 statusText.innerText = "🎅 Ho Ho Ho! Đã nhận diện tay."; statusText.style.color = "#ff7777";
                 previewContainer.style.borderColor = "#00ff88";
 
@@ -3269,55 +4642,663 @@
                 const palmX = 1 - palm.x;
                 const palmY = palm.y;
 
-                // Áp dụng bộ lọc EMA làm mượt tín hiệu
-                emaDist = (emaDist === null) ? rawDist : (EMA_ALPHA * rawDist + (1 - EMA_ALPHA) * emaDist);
-                emaPalmX = (emaPalmX === null) ? palmX : (EMA_ALPHA * palmX + (1 - EMA_ALPHA) * emaPalmX);
-                emaPalmY = (emaPalmY === null) ? palmY : (EMA_ALPHA * palmY + (1 - EMA_ALPHA) * emaPalmY);
+                // Bộ lọc EMA làm mượt theo thời gian (EMA_TAU = 0.06s)
+                const dt = (lastResultTime === null) ? 0.016 : Math.max(0.001, Math.min(0.2, (nowMs - lastResultTime) / 1000));
+                lastResultTime = nowMs;
+                const alpha = 1 - Math.exp(-dt / EMA_TAU);
+
+                emaDist = (emaDist === null) ? rawDist : (alpha * rawDist + (1 - alpha) * emaDist);
+                emaPalmX = (emaPalmX === null) ? palmX : (alpha * palmX + (1 - alpha) * emaPalmX);
+                emaPalmY = (emaPalmY === null) ? palmY : (alpha * palmY + (1 - alpha) * emaPalmY);
 
                 let newScale = (emaDist - 0.03) * (2.0 - 0.4) / (0.20 - 0.03) + 0.4;
-                targetScale = Math.max(0.4, Math.min(newScale, 2.5));
+                // Khi giftSpinMult < 0.05 do con trỏ live hoặc thiệp mở, đóng băng zoom
+                if (!isZoomFrozen) {
+                    targetScale = Math.max(0.4, Math.min(newScale, 2.5));
+                }
                 targetRotX = (emaPalmY - 0.5) * 2.5 + 0.1;
-                targetRotY = (emaPalmX - 0.5) * 3;
+                targetRotY = deadzone(emaPalmX - 0.5, HAND_DEADZONE) * 3;
 
-                // Vẽ khung xương bàn tay lên canvas preview
-                drawConnectors(previewCtx, hand, HAND_CONNECTIONS, { color: '#00ff88', lineWidth: 2 });
-                drawLandmarks(previewCtx, hand, { color: '#ffeb3b', fillColor: '#ffeb3b', lineWidth: 1, radius: 3 });
+                if (!isPreviewMinimized) {
+                    // Vẽ khung xương bàn tay lên canvas preview
+                    drawConnectors(previewCtx, hand, HAND_CONNECTIONS, { color: '#00ff88', lineWidth: 2 });
+                    drawLandmarks(previewCtx, hand, { color: '#ffeb3b', fillColor: '#ffeb3b', lineWidth: 1, radius: 3 });
 
-                // Vẽ đường thẳng nối đầu ngón cái (landmark 4) và đầu ngón trỏ (landmark 8)
-                previewCtx.beginPath();
-                previewCtx.moveTo(thumb.x * previewCanvas.width, thumb.y * previewCanvas.height);
-                previewCtx.lineTo(index.x * previewCanvas.width, index.y * previewCanvas.height);
-                previewCtx.lineWidth = 4;
-                previewCtx.strokeStyle = emaDist <= 0.06 ? '#ff3333' : '#ffeb3b';
-                previewCtx.stroke();
+                    // Vẽ đường thẳng nối đầu ngón cái (landmark 4) và đầu ngón trỏ (landmark 8)
+                    previewCtx.beginPath();
+                    previewCtx.moveTo(thumb.x * previewCanvas.width, thumb.y * previewCanvas.height);
+                    previewCtx.lineTo(index.x * previewCanvas.width, index.y * previewCanvas.height);
+                    previewCtx.lineWidth = 4;
+                    previewCtx.strokeStyle = emaDist <= 0.06 ? '#ff3333' : '#ffeb3b';
+                    previewCtx.stroke();
+                }
             } else {
+                isHandVisible = false;
                 statusText.innerText = "Vui lòng đưa 1 bàn tay vào camera..."; statusText.style.color = "#ffaa00";
                 previewContainer.style.borderColor = "#ffaa00";
-                targetRotX = 0.1; targetRotY = 0;
 
-                // Reset bộ lọc EMA khi mất tay
-                emaDist = null;
-                emaPalmX = null;
-                emaPalmY = null;
+                // Bắt đầu đếm thời gian mất tay liên tục
+                if (noHandStartTime === null) {
+                    noHandStartTime = nowMs;
+                    handLostLastTime = nowMs;
+                }
+                const lostDuration = nowMs - noHandStartTime;
+
+                // Trong HAND_LOST_GRACE_MS (300ms) đầu: giữ nguyên targetRotX/Y/Scale và EMA
+                if (lostDuration > HAND_LOST_GRACE_MS) {
+                    const dtLost = (handLostLastTime === null) ? 0.016 : Math.max(0.001, Math.min(0.2, (nowMs - handLostLastTime) / 1000));
+                    const settleAlpha = 1 - Math.exp(-dtLost / 0.15);
+                    targetRotY += (0 - targetRotY) * settleAlpha;
+                    targetRotX += (0.1 - targetRotX) * settleAlpha;
+
+                    // Chỉ reset bộ lọc EMA sau khi mất tay quá 300ms
+                    emaDist = null;
+                    emaPalmX = null;
+                    emaPalmY = null;
+                }
+                handLostLastTime = nowMs;
             }
 
-            previewCtx.restore();
+            if (!isPreviewMinimized) {
+                previewCtx.restore();
+            }
         }
-        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
-        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.6 });
-        hands.onResults(onResults);
-        const cameraUtils = new Camera(videoElement, {
-            onFrame: async () => { await hands.send({ image: videoElement }); },
-            width: 640, height: 480
-        });
-        cameraUtils.start().catch((err) => {
+        // --- 6.2. HAND TRACKER (WORKER / LUỒNG CHÍNH / DỰ PHÒNG LEGACY) & NÚT 📷 ---
+        const toggleCameraBtn = document.getElementById('toggle-camera-btn');
+        let hands = null;
+        let cameraUtils = null;
+        let handTracker = null;
+        let activeHandMode = 'legacy'; // 'worker' | 'tasks' | 'legacy' | 'off'
+        let handModeLabel = 'legacy';
+        let lastHandIntervalMs = 0;
+        let lastHandAvgInferMs = 0;
+        let cameraEnabled = !isHandsDisabledByUrl;
+        let handBusy = false;
+        let lastHandSend = 0;
+        let handSendTime = null;
+        let handSendTimestamps = [];
+        let fallbackLog = [];
+
+        // Tính trung vị của mảng số
+        function calcMedian(arr) {
+            if (!arr || arr.length === 0) return 0;
+            const s = arr.slice().sort((a, b) => a - b);
+            const mid = Math.floor(s.length / 2);
+            return (s.length % 2 === 0) ? (s[mid - 1] + s[mid]) * 0.5 : s[mid];
+        }
+
+        // Tracker chạy HandLandmarker trên luồng chính (dùng import() động, không chặn khởi động trang)
+        async function createHandTracker(options) {
+            const video = options.video;
+            const onResult = options.onResult;
+            const getRateHz = options.getRateHz || (() => 24);
+            const modelUrl = options.modelUrl || HAND_MODEL_URL;
+            const requestedDelegate = options.delegate ? String(options.delegate).toLowerCase() : null;
+            const onTooSlow = options.onTooSlow || null;
+
+            const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+            const { HandLandmarker, FilesetResolver } = vision;
+            const fileset = await FilesetResolver.forVisionTasks(
+                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+            );
+
+            async function createWithDelegate(delegateName) {
+                return await HandLandmarker.createFromOptions(fileset, {
+                    baseOptions: {
+                        modelAssetPath: modelUrl,
+                        delegate: delegateName
+                    },
+                    runningMode: 'VIDEO',
+                    numHands: 1,
+                    minHandDetectionConfidence: 0.5,
+                    minHandPresenceConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+            }
+
+            let handLandmarker = null;
+            let activeDelegate = 'GPU';
+            if (requestedDelegate === 'gpu') {
+                handLandmarker = await createWithDelegate('GPU');
+                activeDelegate = 'GPU';
+            } else if (requestedDelegate === 'cpu') {
+                handLandmarker = await createWithDelegate('CPU');
+                activeDelegate = 'CPU';
+            } else {
+                try {
+                    handLandmarker = await createWithDelegate('GPU');
+                    activeDelegate = 'GPU';
+                } catch (gpuErr) {
+                    console.warn('[HandLandmarker] Khởi tạo GPU thất bại, thử CPU:', gpuErr);
+                    handLandmarker = await createWithDelegate('CPU');
+                    activeDelegate = 'CPU';
+                }
+            }
+
+            let running = false;
+            let busy = false;
+            let lastVideoTime = -1;
+            let lastDetect = 0;
+            let warmupLeft = 3;      // Bỏ 3 kết quả đầu khi tính độ trễ (biên dịch shader)
+            let inferSamples = [];   // 8 mẫu gần nhất sau khởi động
+            let medianInferMs = 0;
+            let currentInterval = 1000 / Math.max(1, getRateHz());
+            let rvfcId = null;
+            let rafId = null;
+            const hasRvfc = (video && typeof video.requestVideoFrameCallback === 'function');
+
+            function scheduleNext() {
+                if (!running) return;
+                if (hasRvfc) {
+                    rvfcId = video.requestVideoFrameCallback(step);
+                } else {
+                    rafId = requestAnimationFrame(step);
+                }
+            }
+
+            function step() {
+                if (!running) return;
+                if (!busy && video && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+                    const now = performance.now();
+                    const rate = Math.max(1, getRateHz());
+                    const minInterval = 1000 / rate;
+                    const dutyInterval = medianInferMs > 0 ? (medianInferMs / MAX_DUTY) : minInterval;
+                    currentInterval = Math.min(400, Math.max(minInterval, dutyInterval));
+
+                    if (now - lastDetect >= currentInterval) {
+                        busy = true;
+                        lastVideoTime = video.currentTime;
+                        lastDetect = now;
+                        try {
+                            const t0 = performance.now();
+                            const r = handLandmarker.detectForVideo(video, t0);
+                            const inferMs = performance.now() - t0;
+
+                            if (warmupLeft > 0) {
+                                warmupLeft--;
+                            } else {
+                                inferSamples.push(inferMs);
+                                if (inferSamples.length > 8) inferSamples.shift();
+                                medianInferMs = calcMedian(inferSamples);
+                            }
+
+                            const landmarks = (r && r.landmarks && r.landmarks.length > 0) ? [r.landmarks[0]] : [];
+                            if (typeof onResult === 'function') {
+                                onResult({
+                                    multiHandLandmarks: landmarks,
+                                    image: video,
+                                    inferMs: inferMs,
+                                    avgInferMs: medianInferMs,
+                                    interval: currentInterval
+                                });
+                            }
+
+                            // Nếu trung vị sau khởi động > 160ms trên luồng chính: dừng nhận diện và cảnh báo
+                            if (warmupLeft === 0 && inferSamples.length >= 3 && medianInferMs > 160) {
+                                stop();
+                                if (typeof onTooSlow === 'function') {
+                                    onTooSlow(medianInferMs);
+                                }
+                                return;
+                            }
+                        } catch (detectErr) {
+                            console.warn('[HandLandmarker] Lỗi detectForVideo:', detectErr);
+                        } finally {
+                            busy = false;
+                        }
+                    }
+                }
+                scheduleNext();
+            }
+
+            async function start() {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 480 },
+                        height: { ideal: 360 },
+                        facingMode: 'user',
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: false
+                });
+                video.srcObject = stream;
+                video.muted = true;
+                video.playsInline = true;
+                await video.play();
+                running = true;
+                busy = false;
+                lastVideoTime = -1;
+                lastDetect = 0;
+                scheduleNext();
+            }
+
+            function stop() {
+                running = false;
+                busy = false;
+                if (rvfcId !== null && video && typeof video.cancelVideoFrameCallback === 'function') {
+                    try { video.cancelVideoFrameCallback(rvfcId); } catch (_) {}
+                    rvfcId = null;
+                }
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                if (video && video.srcObject) {
+                    const s = video.srcObject;
+                    if (typeof s.getTracks === 'function') {
+                        s.getTracks().forEach(t => t.stop());
+                    }
+                    video.srcObject = null;
+                }
+            }
+
+            function getInfo() {
+                return {
+                    mode: 'HandLandmarker',
+                    delegate: activeDelegate,
+                    avgInferMs: medianInferMs,
+                    interval: currentInterval,
+                    version: HAND_LANDMARKER_VERSION
+                };
+            }
+
+            return { start, stop, getInfo };
+        }
+
+        // Tracker chạy HandLandmarker trong Web Worker (không chặn luồng vẽ chính)
+        async function createWorkerHandTracker(options) {
+            const video = options.video;
+            const onResult = options.onResult;
+            const getRateHz = options.getRateHz || (() => 30);
+            const onSend = options.onSend || null;
+
+            const supported = (
+                typeof Worker !== 'undefined' &&
+                typeof createImageBitmap === 'function' &&
+                typeof OffscreenCanvas !== 'undefined'
+            );
+            if (!supported) {
+                throw new Error('Trình duyệt không hỗ trợ Worker/createImageBitmap/OffscreenCanvas');
+            }
+
+            const worker = new Worker('js/hand-worker.js', { type: 'module' });
+            let workerReady = false;
+            let workerBusy = false;
+            let running = false;
+            let lastSend = 0;
+            let warmupLeft = 3;
+            let inferSamples = [];
+            let avgInferMs = 0;
+            let currentInterval = 1000 / Math.max(1, getRateHz());
+            let rvfcId = null;
+            let rafId = null;
+            const hasRvfc = (video && typeof video.requestVideoFrameCallback === 'function');
+
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    try { worker.terminate(); } catch (_) {}
+                    reject(new Error('Worker init timeout (15s)'));
+                }, 15000);
+
+                worker.onmessage = (e) => {
+                    const m = e.data;
+                    if (!m) return;
+                    if (!workerReady) {
+                        if (m.type === 'ready') {
+                            workerReady = true;
+                            clearTimeout(timer);
+                            resolve();
+                        } else if (m.type === 'error') {
+                            clearTimeout(timer);
+                            try { worker.terminate(); } catch (_) {}
+                            reject(new Error(m.message || 'Worker init error'));
+                        }
+                        return;
+                    }
+                    if (m.type === 'result') {
+                        workerBusy = false;
+                        const inferMs = Number.isFinite(m.inferMs) ? m.inferMs : 0;
+                        if (warmupLeft > 0) {
+                            warmupLeft--;
+                        } else {
+                            inferSamples.push(inferMs);
+                            if (inferSamples.length > 8) inferSamples.shift();
+                            avgInferMs = calcMedian(inferSamples);
+                        }
+                        if (typeof onResult === 'function') {
+                            onResult({
+                                multiHandLandmarks: m.lm ? [m.lm] : [],
+                                image: video,
+                                inferMs: inferMs,
+                                avgInferMs: avgInferMs,
+                                interval: currentInterval
+                            });
+                        }
+                    }
+                };
+
+                worker.onerror = (err) => {
+                    if (!workerReady) {
+                        clearTimeout(timer);
+                        try { worker.terminate(); } catch (_) {}
+                        reject(new Error(String((err && err.message) || err || 'Worker script error')));
+                    }
+                };
+
+                worker.postMessage({
+                    type: 'init',
+                    wasmUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+                    modelUrl: HAND_MODEL_URL
+                });
+            });
+
+            window.addEventListener('pagehide', () => {
+                try { worker.terminate(); } catch (_) {}
+            }, { once: true });
+
+            function scheduleNext() {
+                if (!running) return;
+                if (hasRvfc) {
+                    rvfcId = video.requestVideoFrameCallback(step);
+                } else {
+                    rafId = requestAnimationFrame(step);
+                }
+            }
+
+            async function step() {
+                if (!running) return;
+                const now = performance.now();
+                const rate = Math.max(1, getRateHz());
+                currentInterval = 1000 / rate;
+                if (!workerBusy && video && video.readyState >= 2 && (now - lastSend >= currentInterval)) {
+                    workerBusy = true;
+                    lastSend = now;
+                    try {
+                        const bitmap = await createImageBitmap(video, {
+                            resizeWidth: 320,
+                            resizeHeight: 240,
+                            resizeQuality: 'low'
+                        });
+                        if (!running) {
+                            bitmap.close();
+                            workerBusy = false;
+                            return;
+                        }
+                        if (typeof onSend === 'function') onSend(now);
+                        worker.postMessage({ type: 'frame', bitmap: bitmap, ts: now }, [bitmap]);
+                    } catch (err) {
+                        workerBusy = false;
+                    }
+                }
+                scheduleNext();
+            }
+
+            async function start() {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 480 },
+                        height: { ideal: 360 },
+                        facingMode: 'user',
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: false
+                });
+                video.srcObject = stream;
+                video.muted = true;
+                video.playsInline = true;
+                await video.play();
+                running = true;
+                workerBusy = false;
+                lastSend = 0;
+                scheduleNext();
+            }
+
+            function stop() {
+                running = false;
+                workerBusy = false;
+                if (rvfcId !== null && video && typeof video.cancelVideoFrameCallback === 'function') {
+                    try { video.cancelVideoFrameCallback(rvfcId); } catch (_) {}
+                    rvfcId = null;
+                }
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                if (video && video.srcObject) {
+                    const s = video.srcObject;
+                    if (typeof s.getTracks === 'function') {
+                        s.getTracks().forEach(t => t.stop());
+                    }
+                    video.srcObject = null;
+                }
+            }
+
+            function getInfo() {
+                return {
+                    mode: 'worker',
+                    delegate: 'GPU',
+                    avgInferMs: avgInferMs,
+                    interval: currentInterval,
+                    version: HAND_LANDMARKER_VERSION
+                };
+            }
+
+            return { start, stop, getInfo };
+        }
+
+        function showCameraAccessError(err) {
             console.error("Lỗi camera:", err);
+            cameraEnabled = false;
             statusText.innerText = "❌ Không truy cập được camera. Hãy cho phép quyền camera và mở trang qua localhost hoặc HTTPS.";
             statusText.style.color = "#ff5555";
             if (previewContainer) {
                 previewContainer.style.display = 'none';
             }
-        });
+        }
+
+        function stopCameraAndHands() {
+            cameraEnabled = false;
+            isHandVisible = false;
+            emaDist = null;
+            emaPalmX = null;
+            emaPalmY = null;
+            lastResultTime = null;
+            targetRotY = 0;
+            targetRotX = 0.1;
+            handInferWindow = [];
+            if ((activeHandMode === 'tasks' || activeHandMode === 'worker') && handTracker && typeof handTracker.stop === 'function') {
+                try { handTracker.stop(); } catch (e) { console.warn('Không dừng được handTracker:', e); }
+            }
+            if (cameraUtils && typeof cameraUtils.stop === 'function') {
+                try { cameraUtils.stop(); } catch (e) { console.warn('Không dừng được cameraUtils:', e); }
+            }
+            if (videoElement && videoElement.srcObject) {
+                const stream = videoElement.srcObject;
+                if (typeof stream.getTracks === 'function') {
+                    stream.getTracks().forEach(track => track.stop());
+                }
+                videoElement.srcObject = null;
+            }
+            if (previewCtx && previewCanvas) {
+                previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            }
+            if (previewContainer) previewContainer.style.borderColor = '#888888';
+            if (toggleCameraBtn) {
+                toggleCameraBtn.classList.add('off');
+                toggleCameraBtn.title = 'Bật camera';
+            }
+            if (statusText) {
+                statusText.innerText = 'Chế độ không camera (chuột/chạm)';
+                statusText.style.color = '#ffd166';
+            }
+        }
+
+        function startCameraAndHands() {
+            if (isHandsDisabledByUrl) return;
+            cameraEnabled = true;
+            if (toggleCameraBtn) {
+                toggleCameraBtn.classList.remove('off');
+                toggleCameraBtn.title = 'Tắt camera';
+            }
+            if (statusText) {
+                statusText.innerText = '⏳ Đang khởi động camera...';
+                statusText.style.color = '#ffaa00';
+            }
+            if ((activeHandMode === 'tasks' || activeHandMode === 'worker') && handTracker) {
+                handTracker.start().catch(showCameraAccessError);
+            } else if (cameraUtils) {
+                cameraUtils.start().catch(showCameraAccessError);
+            }
+        }
+
+        function initLegacyHands() {
+            activeHandMode = 'legacy';
+            handModeLabel = 'legacy';
+            lastHandIntervalMs = 1000 / Math.max(1, HAND_RATE_HZ);
+            hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+            hands.setOptions({ maxNumHands: 1, modelComplexity: HANDS_MODEL_COMPLEXITY, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+            hands.onResults(onResults);
+
+            cameraUtils = new Camera(videoElement, {
+                onFrame: async () => {
+                    if (!cameraEnabled) return;
+                    const now = performance.now();
+                    if (handBusy || (now - lastHandSend < (1000 / HAND_RATE_HZ) - 2)) {
+                        return;
+                    }
+                    handBusy = true;
+                    lastHandSend = now;
+                    handSendTime = now;
+                    if (isPerfVisible) handSendTimestamps.push(now);
+                    try {
+                        await hands.send({ image: videoElement });
+                    } finally {
+                        handBusy = false;
+                    }
+                },
+                width: 480, height: 360
+            });
+
+            if (cameraEnabled) {
+                startCameraAndHands();
+            }
+        }
+
+        async function bootstrapHandTracking() {
+            const hlParam = _paramHl ? String(_paramHl).toLowerCase() : null;
+            fallbackLog = [];
+
+            if (!USE_HAND_LANDMARKER || hlParam === 'legacy') {
+                fallbackLog.push(hlParam === 'legacy' ? 'url=legacy' : 'disabled');
+                initLegacyHands();
+                return;
+            }
+
+            // Nếu có ?hl=gpu hoặc ?hl=cpu: chạy thẳng trên luồng chính đúng delegate
+            if (hlParam === 'gpu' || hlParam === 'cpu') {
+                try {
+                    handTracker = await createHandTracker({
+                        video: videoElement,
+                        onResult: onResults,
+                        getRateHz: () => HAND_RATE_HZ,
+                        delegate: hlParam,
+                        modelUrl: HAND_MODEL_URL,
+                        onTooSlow: () => {
+                            stopCameraAndHands();
+                            showToast(SLOW_HAND_MSG, 12000);
+                        }
+                    });
+                    const info = handTracker.getInfo();
+                    activeHandMode = 'tasks';
+                    handModeLabel = `HandLandmarker ${info.delegate}`;
+                    lastHandIntervalMs = info.interval || (1000 / Math.max(1, HAND_RATE_HZ));
+                    if (cameraEnabled) startCameraAndHands();
+                    return;
+                } catch (err) {
+                    const msg = String((err && err.message) || err);
+                    console.warn(`[HandTracker] ${hlParam} thất bại, chuyển sang legacy:`, err);
+                    fallbackLog.push(`${hlParam}: ${msg}`);
+                    if (statusText) {
+                        statusText.innerText = 'Đang dùng chế độ nhận diện dự phòng';
+                        statusText.style.color = '#ffaa00';
+                    }
+                    initLegacyHands();
+                    return;
+                }
+            }
+
+            // Mặc định (hoặc ?hl=worker): chuỗi dự phòng worker -> gpu (luồng chính) -> legacy
+            try {
+                handTracker = await createWorkerHandTracker({
+                    video: videoElement,
+                    onResult: onResults,
+                    getRateHz: () => (_paramRate !== null ? HAND_RATE_HZ : 30),
+                    onSend: (ts) => {
+                        if (isPerfVisible) handSendTimestamps.push(ts);
+                    }
+                });
+                activeHandMode = 'worker';
+                handModeLabel = 'worker GPU';
+                lastHandIntervalMs = 1000 / Math.max(1, (_paramRate !== null ? HAND_RATE_HZ : 30));
+                if (cameraEnabled) startCameraAndHands();
+                return;
+            } catch (workerErr) {
+                const msg = String((workerErr && workerErr.message) || workerErr);
+                console.warn('[HandTracker] worker thất bại, thử gpu luồng chính:', workerErr);
+                fallbackLog.push(`worker: ${msg}`);
+            }
+
+            try {
+                handTracker = await createHandTracker({
+                    video: videoElement,
+                    onResult: onResults,
+                    getRateHz: () => HAND_RATE_HZ,
+                    delegate: 'gpu',
+                    modelUrl: HAND_MODEL_URL,
+                    onTooSlow: () => {
+                        stopCameraAndHands();
+                        showToast(SLOW_HAND_MSG, 12000);
+                    }
+                });
+                const info = handTracker.getInfo();
+                activeHandMode = 'tasks';
+                handModeLabel = `HandLandmarker ${info.delegate}`;
+                lastHandIntervalMs = info.interval || (1000 / Math.max(1, HAND_RATE_HZ));
+                if (cameraEnabled) startCameraAndHands();
+                return;
+            } catch (gpuErr) {
+                const msg = String((gpuErr && gpuErr.message) || gpuErr);
+                console.warn('[HandTracker] gpu luồng chính thất bại, chuyển legacy:', gpuErr);
+                fallbackLog.push(`gpu: ${msg}`);
+                if (statusText) {
+                    statusText.innerText = 'Đang dùng chế độ nhận diện dự phòng';
+                    statusText.style.color = '#ffaa00';
+                }
+                initLegacyHands();
+            }
+        }
+
+        if (isHandsDisabledByUrl) {
+            activeHandMode = 'off';
+            handModeLabel = 'off';
+            if (previewContainer) previewContainer.style.display = 'none';
+            if (statusText) {
+                statusText.innerText = 'Chế độ không camera (chuột/chạm)';
+                statusText.style.color = '#ffd166';
+            }
+        } else {
+            if (toggleCameraBtn) {
+                toggleCameraBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (cameraEnabled) {
+                        stopCameraAndHands();
+                    } else {
+                        startCameraAndHands();
+                    }
+                });
+            }
+            bootstrapHandTracking();
+        }
 
     </script>
 
