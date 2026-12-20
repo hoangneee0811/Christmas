@@ -2,6 +2,11 @@
 <html lang="vi">
 
 <head>
+    <!-- Google Fonts cho thiệp Giáng Sinh (Pacifico & Patrick Hand) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Patrick+Hand&display=swap" rel="stylesheet">
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Grand Christmas Tree - Final Deluxe</title>
@@ -207,6 +212,297 @@
             color: #00ff88;
             font-weight: bold;
         }
+    
+        /* --- STYLES CHO HỆ THỐNG HỘP QUÀ & THIỆP CHÚC MỪNG (USE_GIFTS) --- */
+        /* Đảm bảo bảng UI không chặn sự kiện chuột/chạm của canvas 3D */
+        #ui-container {
+            pointer-events: none;
+        }
+        #ui-container a, #ui-container button {
+            pointer-events: auto;
+        }
+        #preview-container {
+            pointer-events: none;
+        }
+        #preview-container #toggle-preview-btn {
+            pointer-events: auto;
+        }
+
+        /* Lớp phủ màn hình tối khi mở thiệp */
+        .gift-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(3, 3, 10, 0.72);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 20000; /* Cao hơn mọi thành phần khác (preview, debug, canvas) */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        .gift-modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .gift-modal-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 820px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Thẻ thiệp chúc mừng */
+        .gift-card {
+            position: relative;
+            width: min(420px, 86vw);
+            background: #fff8ec;
+            border-radius: 18px;
+            box-shadow: 0 16px 50px rgba(0, 0, 0, 0.55), 0 0 35px rgba(255, 230, 160, 0.25);
+            border: 1px solid rgba(255, 240, 200, 0.7);
+            overflow: hidden;
+            /* Xuất phát từ vị trí màn hình của hộp quà (scale 0.2, xoay 3D nhẹ) */
+            transform: translate(var(--origin-x, 0px), var(--origin-y, 0px)) scale(0.2) rotateY(30deg) rotateZ(10deg);
+            opacity: 0;
+            transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+            cursor: default;
+            z-index: 2002;
+        }
+
+        .gift-modal-overlay.open .gift-card {
+            /* Bay tới giữa màn hình (scale 1, hơi xoay -2deg) */
+            transform: translate(0, 0) scale(1) rotateY(0deg) rotateZ(-2deg);
+            opacity: 1;
+        }
+
+        .gift-modal-overlay.closing .gift-card {
+            /* Thu nhỏ về lại vị trí hộp khi đóng */
+            transform: translate(var(--origin-x, 0px), var(--origin-y, 0px)) scale(0.2) rotateY(20deg) rotateZ(6deg);
+            opacity: 0;
+            transition: transform 0.45s ease-in, opacity 0.4s ease-in;
+        }
+
+        /* Dải màu ruy băng trên cùng theo mauThiep */
+        .gift-card-ribbon {
+            height: 16px;
+            width: 100%;
+            background: #c1403d;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            transition: background-color 0.3s ease;
+        }
+
+        /* Nơ trang trí ở đỉnh thiệp */
+        .gift-card-bow {
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 26px;
+            line-height: 1;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+            pointer-events: none;
+        }
+
+        /* Nút đóng thiệp */
+        .gift-card-close {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.08);
+            border: none;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+            color: #6a5540;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            transition: background 0.2s, transform 0.2s;
+            z-index: 10;
+            pointer-events: auto;
+        }
+        /* Mở rộng vùng bấm vô hình lên tối thiểu 44x44px (32 + 6*2 = 44px) */
+        .gift-card-close::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            right: -6px;
+            bottom: -6px;
+            border-radius: 50%;
+        }
+        .gift-card-close:hover {
+            background: rgba(0, 0, 0, 0.18);
+            transform: scale(1.1);
+        }
+
+        .gift-card-header {
+            padding: 24px 28px 8px;
+        }
+        .gift-card-to {
+            font-family: 'Patrick Hand', cursive, sans-serif;
+            font-size: 19px;
+            color: #8c7355;
+            margin-bottom: 4px;
+        }
+        .gift-card-title {
+            font-family: 'Pacifico', cursive, sans-serif;
+            font-size: 24px;
+            color: #382818;
+            margin: 0;
+            line-height: 1.35;
+        }
+        .gift-card-body {
+            padding: 10px 28px 24px;
+        }
+        .gift-card-body p {
+            font-family: 'Patrick Hand', cursive, sans-serif;
+            font-size: 20px;
+            line-height: 1.5;
+            color: #4a3b2a;
+            margin: 0;
+            white-space: pre-line;
+        }
+        .gift-card-footer {
+            padding: 0 28px 22px;
+            text-align: right;
+        }
+        .gift-card-from {
+            font-family: 'Patrick Hand', cursive, sans-serif;
+            font-size: 19px;
+            color: #7a6248;
+            font-style: italic;
+        }
+
+        /* Nhân vật minh họa đi kèm */
+        .gift-character-wrapper {
+            position: absolute;
+            right: -35px;
+            bottom: -20px;
+            width: min(220px, 40vw);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform-origin: bottom center;
+            /* Nhảy ra từ vị trí hộp quà */
+            transform: translate(var(--char-dx, 0px), var(--char-dy, 0px)) scale(0.15) translateY(50px);
+            opacity: 0;
+            transition: transform 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s, opacity 0.4s ease 0.15s;
+            z-index: 2003;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .gift-modal-overlay.open .gift-character-wrapper {
+            /* Đáp bên cạnh thiệp */
+            transform: translate(0, 0) scale(1) translateY(0);
+            opacity: 1;
+        }
+
+        .gift-modal-overlay.closing .gift-character-wrapper {
+            transform: translate(var(--char-dx, 0px), var(--char-dy, 0px)) scale(0.15) translateY(40px);
+            opacity: 0;
+            transition: transform 0.4s ease-in, opacity 0.35s ease-in;
+        }
+
+        .gift-character-img {
+            width: 100%;
+            height: auto;
+            display: block;
+            transform-origin: bottom center;
+            filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.4));
+            animation: charBobAndJump 4s infinite ease-in-out;
+        }
+
+        @keyframes charBobAndJump {
+            0%, 100% { transform: translateY(0) scale(1, 1); }
+            15% { transform: translateY(-6px) scale(0.98, 1.02); }
+            30% { transform: translateY(0) scale(1, 1); }
+            45% { transform: translateY(-5px) scale(0.98, 1.02); }
+            60% { transform: translateY(0) scale(1.02, 0.98); }
+            75% { transform: translateY(-28px) scale(0.95, 1.08); } /* Nhảy tưng bừng cứ 4s */
+            82% { transform: translateY(0) scale(1.06, 0.94); }
+            90% { transform: translateY(-4px) scale(0.99, 1.01); }
+        }
+
+        .gift-character-name {
+            margin-top: 4px;
+            font-family: 'Patrick Hand', cursive, sans-serif;
+            font-size: 16px;
+            color: #fff3d6;
+            background: rgba(0, 0, 0, 0.65);
+            padding: 3px 12px;
+            border-radius: 12px;
+            white-space: nowrap;
+            border: 1px solid rgba(255, 230, 160, 0.35);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Phản ứng khi bấm vào nhân vật: nhảy tưng tưng + bay tim */
+        .gift-character-wrapper.react .gift-character-img {
+            animation: charReactJump 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes charReactJump {
+            0% { transform: scale(1, 1); }
+            30% { transform: scale(1.18, 0.82) translateY(0); }
+            60% { transform: scale(0.92, 1.15) translateY(-38px); }
+            80% { transform: scale(1.06, 0.94) translateY(0); }
+            100% { transform: scale(1, 1) translateY(0); }
+        }
+
+        .floating-heart {
+            position: absolute;
+            pointer-events: none;
+            font-size: 26px;
+            z-index: 2010;
+            animation: floatHeart 1.2s forwards ease-out;
+        }
+
+        @keyframes floatHeart {
+            0% { transform: translate(0, 0) scale(0.6); opacity: 1; }
+            50% { opacity: 1; }
+            100% { transform: translate(var(--tx, 0px), var(--ty, -90px)) scale(1.4); opacity: 0; }
+        }
+
+        /* Responsive: dưới 700px rộng */
+        @media (max-width: 700px) {
+            .gift-modal-container {
+                flex-direction: column-reverse;
+                padding-top: 40px;
+            }
+            .gift-character-wrapper {
+                position: relative;
+                right: auto;
+                bottom: -22px;
+                margin-bottom: 0px;
+                width: min(150px, 35vw);
+                z-index: 2005;
+            }
+            .gift-card {
+                margin-top: 0;
+                transform: scale(0.2) rotate(0deg);
+            }
+            .gift-modal-overlay.open .gift-card {
+                transform: scale(1) rotate(0deg);
+            }
+        }
+
     </style>
 </head>
 
@@ -221,7 +517,8 @@
             ❄️ <b>Tuyết rơi</b> (hạt tròn mềm).<br><br>
             Sử dụng <b>MỘT</b> bàn tay:<br>
             ❄️ <span class="highlight">ZOOM:</span> Chụm ngón tay cái & trỏ.<br>
-            ❄️ <span class="highlight">XOAY:</span> Di chuyển cả bàn tay.
+            ❄️ <span class="highlight">XOAY:</span> Di chuyển cả bàn tay.<br><br>
+            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b>
         </div>
         <div id="statusText" class="status">⏳ Đang trang trí cây thông...</div>
     </div>
@@ -246,6 +543,38 @@
         <div>Quà hoạt động: <span id="dbg-gifts" class="val">0 / 15</span></div>
         <div>Hạt hoạt động: <span id="dbg-particles" class="val">0 / 300</span></div>
         <div>Nguồn texture: <span id="dbg-source" class="val">PNG (santa_sleigh.png)</span></div>
+        <div>Số quà: <span id="dbg-gift-count" class="val">8</span></div>
+        <div>Quà hover: <span id="dbg-gift-hover" class="val">none</span></div>
+        <div>Trạng thái thiệp: <span id="dbg-modal-state" class="val">idle</span></div>
+
+    </div>
+
+    <!-- Lớp phủ Modal thiệp và nhân vật khi mở hộp quà -->
+    <div id="gift-modal-overlay" class="gift-modal-overlay" style="display: none;">
+        <div class="gift-modal-container">
+            <!-- Thiệp chúc mừng -->
+            <div class="gift-card" id="gift-card">
+                <button class="gift-card-close" id="gift-card-close" title="Đóng thiệp">×</button>
+                <div class="gift-card-ribbon" id="gift-card-ribbon"></div>
+                <div class="gift-card-bow">🎀</div>
+                <div class="gift-card-header">
+                    <div class="gift-card-to">Thân gửi <span id="gift-card-recipient">bạn</span>,</div>
+                    <h3 class="gift-card-title" id="gift-card-title">Tiêu đề</h3>
+                </div>
+                <div class="gift-card-body">
+                    <p id="gift-card-message">Nội dung lời chúc...</p>
+                </div>
+                <div class="gift-card-footer" id="gift-card-footer" style="display: none;">
+                    <span class="gift-card-from" id="gift-card-sender"></span>
+                </div>
+            </div>
+
+            <!-- Nhân vật minh họa đi kèm -->
+            <div class="gift-character-wrapper" id="gift-character-wrapper" title="Bấm vào nhân vật để tương tác!">
+                <img class="gift-character-img" id="gift-character-img" src="" alt="Nhân vật">
+                <div class="gift-character-name" id="gift-character-name">Tên nhân vật</div>
+            </div>
+        </div>
     </div>
 
     <script id="vertexShader" type="x-shader/x-vertex">
@@ -282,6 +611,65 @@
     </script>
 
     <script>
+        
+        // =========================================================================
+        // 1. CẤU HÌNH HỘP QUÀ & THIỆP CHÚC MỪNG (USE_GIFTS)
+        // =========================================================================
+        const USE_GIFTS = true;
+        const TEN_NGUOI_NHAN = 'bạn';
+        const TEN_NGUOI_GUI = '';
+
+        const GIFTS = [
+            // TODO: thay bằng nội dung thật
+            {
+                id: 1, vitri: 'goc', hop: 1, nhanVat: 'gau', tenNhanVat: 'Gấu', mauThiep: '#c1403d',
+                tieuDe: 'Một cái ôm thật chặt',
+                loiChuc: `Mùa đông có lạnh đến đâu, mong ${TEN_NGUOI_NHAN} vẫn luôn thấy ấm áp. Gấu gửi một cái ôm to thật to nhé!`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 2, vitri: 'goc', hop: 2, nhanVat: 'tho', tenNhanVat: 'Thỏ', mauThiep: '#e07aa0',
+                tieuDe: 'Điều may mắn nho nhỏ',
+                loiChuc: `Chúc ${TEN_NGUOI_NHAN} mỗi ngày đều gặp một điều may nhỏ, đủ để mỉm cười thật tươi.`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 3, vitri: 'goc', hop: 3, nhanVat: 'meo', tenNhanVat: 'Mèo', mauThiep: '#6f8fb8',
+                tieuDe: 'Một chút bình yên',
+                loiChuc: `Mong ${TEN_NGUOI_NHAN} có những buổi chiều thật chậm, chỉ cần một tách trà ấm và tiếng mưa ngoài cửa sổ.`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 4, vitri: 'goc', hop: 4, nhanVat: 'cao', tenNhanVat: 'Cáo', mauThiep: '#e8833a',
+                tieuDe: 'Kỷ niệm tinh nghịch',
+                loiChuc: `Cáo vẫn nhớ lần chúng ta cười đến chảy nước mắt. Mong năm nay có thêm thật nhiều lần như thế.`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 5, vitri: 'goc', hop: 5, nhanVat: 'cu', tenNhanVat: 'Cú', mauThiep: '#5b8fd0',
+                tieuDe: 'Lời cảm ơn',
+                loiChuc: `Cảm ơn ${TEN_NGUOI_NHAN} vì đã luôn kiên nhẫn lắng nghe và giúp đỡ. Điều đó có ý nghĩa hơn ${TEN_NGUOI_NHAN} nghĩ.`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 6, vitri: 'treo', hop: 6, nhanVat: 'cun', tenNhanVat: 'Cún', mauThiep: '#d9a441',
+                tieuDe: 'Luôn ở bên cạnh',
+                loiChuc: `Dù chuyện gì xảy ra, cún vẫn ở đây, vẫy đuôi chờ ${TEN_NGUOI_NHAN}.`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 7, vitri: 'treo', hop: 7, nhanVat: 'tuanloc', tenNhanVat: 'Tuần lộc', mauThiep: '#3f8f5a',
+                tieuDe: 'Chạy theo ước mơ',
+                loiChuc: `Chúc ${TEN_NGUOI_NHAN} đủ can đảm và sức bền cho hành trình năm tới. Tuần lộc sẽ dẫn đường!`
+            },
+            // TODO: thay bằng nội dung thật
+            {
+                id: 8, vitri: 'treo', hop: 8, nhanVat: 'canhcut', tenNhanVat: 'Cánh cụt', mauThiep: '#4a6fa5',
+                tieuDe: 'Một lời hứa nhỏ',
+                loiChuc: `Năm sau mình sẽ cùng nhau làm thật nhiều điều vui. Giáng sinh an lành!`
+            }
+        ];
+
         // --- 1. SETUP THREE.JS ---
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
@@ -691,6 +1079,805 @@
                     flareSprite.scale.set(curSize, curSize, 1.0);
                 }
             }
+        }
+
+        
+        // =========================================================================
+        // --- 2.2. HỆ THỐNG 8 HỘP QUÀ QUANH CÂY & THIỆP CHÚC MỪNG (USE_GIFTS) ---
+        // =========================================================================
+        const PAUSE_ON_HOVER = true; // Tạm dừng xoay cây khi con trỏ ở gần hộp quà
+        const DEBUG_GIFTS = false;   // In log theo dõi trạng thái mở/đóng thiệp
+
+        let modalState = 'idle'; // 'idle' | 'opening' | 'open' | 'closing'
+        let giftModalActive = false;
+        let hoveredGiftId = null;
+        let currentOpenGiftId = null;
+        let treeAutoRotSpeed = 0.0015;
+        let isNearAnyGift = false;
+        let lastCloseTime = 0;       // Cooldown 600ms sau khi đóng thiệp
+        let openAnimTimer = null;    // Timer mở hoạt ảnh thiệp
+        let closeAnimTimer = null;   // Timer đóng hoạt ảnh thiệp
+        let safetyTimeout = null;    // Timer an toàn chống kẹt máy trạng thái
+
+        // Đối tượng pointer dùng chung cho chuột và chạm (touch)
+        const pointerState = {
+            x: -1000,
+            y: -1000,
+            active: false,
+            source: 'mouse'
+        };
+
+        const gifts = [];
+        const giftClosedTextures = [];
+        const giftOpenTextures = [];
+
+        // Pool hạt lấp lánh khi mở hộp quà (Spark Burst)
+        const SPARK_COUNT = 45;
+        const sparkGeo = new THREE.BufferGeometry();
+        const sparkPositions = new Float32Array(SPARK_COUNT * 3);
+        const sparkVelocities = [];
+        const sparkLifes = new Float32Array(SPARK_COUNT);
+        for (let i = 0; i < SPARK_COUNT; i++) {
+            sparkVelocities.push(new THREE.Vector3());
+        }
+        sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+        const sparkMat = new THREE.PointsMaterial({
+            color: 0xffea78,
+            size: 1.3,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+        sparkPoints.renderOrder = 30;
+        treeContainer.add(sparkPoints);
+
+        let sparksActive = false;
+        let sparkTimer = 0;
+
+        function triggerGiftSparks(pos) {
+            for (let i = 0; i < SPARK_COUNT; i++) {
+                sparkPositions[i * 3] = pos.x;
+                sparkPositions[i * 3 + 1] = pos.y + 1.2;
+                sparkPositions[i * 3 + 2] = pos.z;
+
+                const speed = 4.0 + Math.random() * 8.0;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                sparkVelocities[i].set(
+                    Math.sin(phi) * Math.cos(theta) * speed,
+                    Math.cos(phi) * speed * 0.8 + 2.5,
+                    Math.sin(phi) * Math.sin(theta) * speed
+                );
+                sparkLifes[i] = 0.5 + Math.random() * 0.4;
+            }
+            sparkGeo.attributes.position.needsUpdate = true;
+            sparkMat.opacity = 1.0;
+            sparksActive = true;
+            sparkTimer = 0.9;
+        }
+
+        function updateGiftSparks(delta) {
+            if (!sparksActive) return;
+            sparkTimer -= delta;
+            if (sparkTimer <= 0) {
+                sparksActive = false;
+                sparkMat.opacity = 0;
+                return;
+            }
+            sparkMat.opacity = Math.max(0, sparkTimer / 0.9);
+            for (let i = 0; i < SPARK_COUNT; i++) {
+                sparkPositions[i * 3] += sparkVelocities[i].x * delta;
+                sparkPositions[i * 3 + 1] += sparkVelocities[i].y * delta;
+                sparkPositions[i * 3 + 2] += sparkVelocities[i].z * delta;
+                sparkVelocities[i].y -= 9.8 * delta;
+            }
+            sparkGeo.attributes.position.needsUpdate = true;
+        }
+
+        // Hàm nội suy mượt smoothstep
+        function smoothstep(min, max, value) {
+            const x = Math.max(0, Math.min(1, (value - min) / (max - min)));
+            return x * x * (3 - 2 * x);
+        }
+
+        // Khởi tạo các hộp quà nếu bật USE_GIFTS
+        if (USE_GIFTS) {
+            // Tải 16 textures (8 closed, 8 open) một lần duy nhất
+            const maxAniso = renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 8;
+            for (let i = 1; i <= 8; i++) {
+                const cTex = textureLoader.load(`assets/gift_closed_${i}.png`);
+                cTex.minFilter = THREE.LinearFilter;
+                cTex.generateMipmaps = false;
+                cTex.anisotropy = maxAniso;
+                if (renderer.outputEncoding) cTex.encoding = renderer.outputEncoding;
+                giftClosedTextures.push(cTex);
+
+                const oTex = textureLoader.load(`assets/gift_open_${i}.png`);
+                oTex.minFilter = THREE.LinearFilter;
+                oTex.generateMipmaps = false;
+                oTex.anisotropy = maxAniso;
+                if (renderer.outputEncoding) oTex.encoding = renderer.outputEncoding;
+                giftOpenTextures.push(oTex);
+            }
+
+            // Hàm tạo quầng sáng vàng ấm chuyên dụng cho hộp quà (alpha về đúng 0 ở rìa ngoài)
+            function createGiftGlowTexture() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 128;
+                canvas.height = 128;
+                const ctx = canvas.getContext('2d');
+                const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+                grad.addColorStop(0.0, 'rgba(255, 230, 140, 1.0)');
+                grad.addColorStop(0.35, 'rgba(255, 190, 70, 0.55)');
+                grad.addColorStop(0.7, 'rgba(255, 140, 30, 0.15)');
+                grad.addColorStop(1.0, 'rgba(255, 140, 30, 0.0)'); // Về đúng 0 ở mép
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 128, 128);
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.needsUpdate = true;
+                return texture;
+            }
+            const giftGlowTexture = createGiftGlowTexture();
+
+            GIFTS.forEach((cfg, idx) => {
+                const isGround = (cfg.vitri === 'goc');
+                let x, y, z, radius, angleRad, baseWidth, baseHeight;
+                const phase = idx * 0.85;
+
+                if (isGround) {
+                    // 'goc' (5 hộp): i = 0..4
+                    // góc quanh trục cây = i * 72° + 18°
+                    // bán kính so le: i chẵn 23, i lẻ 29
+                    const i = idx;
+                    angleRad = THREE.MathUtils.degToRad(i * 72 + 18);
+                    radius = (i % 2 === 0) ? 23 : 29;
+                    y = -20; // Đáy hộp chạm y = -20
+                    baseWidth = 4.8;
+                    baseHeight = 4.8 * (640 / 512); // 6.0
+                    x = radius * Math.sin(angleRad);
+                    z = radius * Math.cos(angleRad);
+                } else {
+                    // 'treo' (3 hộp): idx = 5, 6, 7 -> i = 0, 1, 2
+                    // y = 9, 0, -9; góc 40°, 160°, 280°
+                    // bán kính = bán kính nón tại y đó + 1.2
+                    const i = idx - 5;
+                    const ys = [9, 0, -9];
+                    const angles = [40, 160, 280];
+                    y = ys[i];
+                    angleRad = THREE.MathUtils.degToRad(angles[i]);
+                    const coneRadius = (40 - (y + 20)) * 0.45;
+                    radius = coneRadius + 1.2;
+                    baseWidth = 3.2;
+                    baseHeight = 3.2 * (640 / 512); // 4.0
+                    x = radius * Math.sin(angleRad);
+                    z = radius * Math.cos(angleRad);
+                }
+
+                // Sprite hộp quà
+                const boxMat = new THREE.SpriteMaterial({
+                    map: giftClosedTextures[cfg.hop - 1],
+                    transparent: true,
+                    depthWrite: false
+                });
+                const boxSprite = new THREE.Sprite(boxMat);
+                boxSprite.position.set(x, y, z);
+                boxSprite.scale.set(baseWidth, baseHeight, 1);
+                // Đáy hộp chạm y=-20: sprite.center = (0.5, 0); Treo cành: sprite.center = (0.5, 1)
+                boxSprite.center.set(0.5, isGround ? 0.0 : 1.0);
+                boxSprite.renderOrder = 22; // Cao hơn thân cây và ảnh trang trí
+                treeContainer.add(boxSprite);
+
+                // Quầng sáng Sprite radial gradient vàng ấm đặt sau hộp
+                const glowMat = new THREE.SpriteMaterial({
+                    map: giftGlowTexture,
+                    transparent: true,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending,
+                    opacity: 0.25
+                });
+                const glowSprite = new THREE.Sprite(glowMat);
+                glowSprite.position.set(x, y, z);
+                glowSprite.center.set(0.5, isGround ? 0.0 : 1.0);
+                glowSprite.scale.set(baseWidth * 1.4, baseHeight * 1.4, 1);
+                glowSprite.renderOrder = 21; // Đặt ngay sau hộp
+                treeContainer.add(glowSprite);
+
+                gifts.push({
+                    id: cfg.id,
+                    cfg: cfg,
+                    vitri: cfg.vitri,
+                    radius: radius,
+                    baseWidth: baseWidth,
+                    baseHeight: baseHeight,
+                    x: x,
+                    y: y,
+                    z: z,
+                    phase: phase,
+                    sprite: boxSprite,
+                    glowSprite: glowSprite,
+                    isOpen: false,
+                    currentHoverScale: 1.0,
+                    opacityFactor: 1.0,
+                    selectRadius: 30,
+                    lastHoverTime: 0, // Thời điểm gần nhất nằm trong vùng hover để ân hạn 250ms
+                    screenPx: new THREE.Vector2(-1000, -1000)
+                });
+            });
+        }
+
+        // =========================================================================
+        // 3. HÀM CHỈNH KHUNG HÌNH (fitFrame)
+        // =========================================================================
+        const _fitTempProj = new THREE.Vector3();
+        function fitFrame() {
+            if (!USE_GIFTS) return;
+
+            // Đỉnh ngôi sao: y = STAR_POS_Y + STAR_RADIUS (tọa độ thực tế)
+            const starTopY = (typeof STAR_POS_Y !== 'undefined') ? (STAR_POS_Y + STAR_RADIUS) : 25.8;
+
+            // Các điểm cần nằm trong khung hình:
+            // 1. Đỉnh ngôi sao
+            // 2. Các điểm thấp nhất của quà ở gốc (y = -20, bán kính 29, tại các góc quay về camera)
+            const testPoints = [
+                new THREE.Vector3(0, starTopY, 0)
+            ];
+            for (let deg = 0; deg < 360; deg += 30) {
+                const rad = THREE.MathUtils.degToRad(deg);
+                testPoints.push(new THREE.Vector3(29 * Math.sin(rad), -20, 29 * Math.cos(rad)));
+            }
+
+            // Dịch hướng nhìn Y để cây cân giữa khung
+            camera.position.y = 3.0;
+            camera.lookAt(0, 3.0, 0);
+
+            // Bắt đầu từ z tối thiểu 50
+            camera.position.z = Math.max(50, camera.position.z);
+            camera.updateProjectionMatrix();
+
+            // Lặp tăng khoảng cách camera lên 3% (tối đa 40 lần) cho tới khi mọi điểm có |x| <= 0.95 và |y| <= 0.92
+            let iter = 0;
+            while (iter < 40) {
+                let allInside = true;
+                camera.updateMatrixWorld();
+
+                for (let i = 0; i < testPoints.length; i++) {
+                    _fitTempProj.copy(testPoints[i]).project(camera);
+                    if (Math.abs(_fitTempProj.x) > 0.95 || Math.abs(_fitTempProj.y) > 0.92) {
+                        allInside = false;
+                        break;
+                    }
+                }
+
+                if (allInside) break;
+
+                camera.position.z *= 1.03;
+                camera.updateProjectionMatrix();
+                iter++;
+            }
+
+            // Gọi lại hàm tính kích thước Santa khi camera đổi
+            if (typeof updateSantaSize === 'function') {
+                updateSantaSize();
+            }
+        }
+
+        // =========================================================================
+        // 4. HÀM TÍNH LẠI HIT-TEST VÀ CẬP NHẬT HOVER (updateHover, performHitTest)
+        // =========================================================================
+        const _tempWorldPos = new THREE.Vector3();
+        const _tempTreeWorldPos = new THREE.Vector3();
+        const _tempCamWorldPos = new THREE.Vector3();
+
+        // Hàm tính hit-test trực tiếp tại tọa độ chuột/chạm (không dùng hoveredId cũ, có ân hạn 250ms)
+        function performHitTest(clientX, clientY) {
+            if (!USE_GIFTS || gifts.length === 0) return null;
+            treeContainer.updateMatrixWorld(true);
+
+            const now = performance.now();
+            const halfW = window.innerWidth * 0.5;
+            const halfH = window.innerHeight * 0.5;
+
+            let directHitId = null;
+            let minDirectDist = Infinity;
+            let graceHitId = null;
+            let minGraceDist = Infinity;
+
+            for (let i = 0; i < gifts.length; i++) {
+                const gift = gifts[i];
+                // Cập nhật tọa độ chiếu mới nhất của hộp quà
+                gift.sprite.getWorldPosition(_tempWorldPos);
+                _tempWorldPos.project(camera);
+                const sx = (_tempWorldPos.x * halfW) + halfW;
+                const sy = (-(_tempWorldPos.y) * halfH) + halfH;
+                gift.screenPx.x = sx;
+                gift.screenPx.y = sy;
+
+                // Chỉ cho phép chọn quà đang quay về phía trước (opacityFactor >= 0.3)
+                if (gift.opacityFactor >= 0.3) {
+                    const dist = Math.hypot(clientX - sx, clientY - sy);
+                    const touchBonus = (pointerState.source === 'touch') ? 1.3 : 1.0;
+                    const r = gift.selectRadius * touchBonus;
+
+                    // 1. Trúng trực tiếp trong bán kính chọn (hệ số dung sai 1.15)
+                    if (dist <= r * 1.15 && dist < minDirectDist) {
+                        minDirectDist = dist;
+                        directHitId = gift.id;
+                    }
+
+                    // 2. Ân hạn 250ms nếu hộp quà vừa trôi khỏi vùng chọn
+                    if (gift.lastHoverTime && (now - gift.lastHoverTime <= 250)) {
+                        if (dist < minGraceDist) {
+                            minGraceDist = dist;
+                            graceHitId = gift.id;
+                        }
+                    }
+                }
+            }
+
+            if (directHitId !== null) return directHitId;
+            if (graceHitId !== null) return graceHitId;
+            return null;
+        }
+
+        function updateHover(delta = 0.016) {
+            if (!USE_GIFTS || gifts.length === 0) return;
+
+            const now = performance.now();
+            const t = clock.getElapsedTime();
+
+            // Cập nhật ma trận thế giới của cây trước khi tính toán chiếu
+            treeContainer.updateMatrixWorld(true);
+            treeContainer.getWorldPosition(_tempTreeWorldPos);
+            camera.getWorldPosition(_tempCamWorldPos);
+
+            // Vector ngang từ cây tới camera đã chuẩn hóa
+            const camVecX = _tempCamWorldPos.x - _tempTreeWorldPos.x;
+            const camVecZ = _tempCamWorldPos.z - _tempTreeWorldPos.z;
+            const camLen = Math.hypot(camVecX, camVecZ) || 1.0;
+            const normCamX = camVecX / camLen;
+            const normCamZ = camVecZ / camLen;
+
+            const halfW = window.innerWidth * 0.5;
+            const halfH = window.innerHeight * 0.5;
+
+            // 1. Tính toán vị trí màn hình, độ mờ (phía sau cây) và bán kính chọn cho từng quà
+            gifts.forEach(gift => {
+                gift.sprite.getWorldPosition(_tempWorldPos);
+
+                // Vector ngang từ cây tới quà chia bán kính vòng quà
+                const giftVecX = (_tempWorldPos.x - _tempTreeWorldPos.x) / gift.radius;
+                const giftVecZ = (_tempWorldPos.z - _tempTreeWorldPos.z) / gift.radius;
+
+                // Tích vô hướng f
+                const f = normCamX * giftVecX + normCamZ * giftVecZ;
+
+                // Opacity giảm mượt khi quay ra phía sau cây
+                gift.opacityFactor = smoothstep(-0.35, 0.15, f);
+
+                // Chiếu tâm sprite sang tọa độ màn hình pixel
+                _tempWorldPos.project(camera);
+                gift.screenPx.x = (_tempWorldPos.x * halfW) + halfW;
+                gift.screenPx.y = (-(_tempWorldPos.y) * halfH) + halfH;
+
+                // Tính bề rộng hiển thị theo pixel
+                const distToCam = camera.position.distanceTo(_tempWorldPos);
+                const vHeightAtDist = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * distToCam;
+                const pxWidth = (gift.baseWidth / (vHeightAtDist || 1)) * window.innerHeight;
+
+                // Bán kính chọn cơ bản
+                gift.baseSelectRadius = Math.max(28, 0.6 * pxWidth);
+            });
+
+            // 2. Giới hạn bán kính chọn không vượt quá 0.45 lần khoảng cách tới quà gần nhất
+            gifts.forEach(gA => {
+                let minDistToOther = Infinity;
+                if (gA.opacityFactor >= 0.5) {
+                    gifts.forEach(gB => {
+                        if (gA.id !== gB.id && gB.opacityFactor >= 0.5) {
+                            const d = Math.hypot(gA.screenPx.x - gB.screenPx.x, gA.screenPx.y - gB.screenPx.y);
+                            if (d < minDistToOther) minDistToOther = d;
+                        }
+                    });
+                }
+                let r = Math.min(gA.baseSelectRadius, 0.45 * minDistToOther);
+                if (pointerState.source === 'touch') {
+                    r *= 1.3; // Chạm nhân 1.3
+                }
+                gA.selectRadius = r;
+            });
+
+            // 3. Xác định quà hover & kiểm tra vùng đệm 1.6 lần bán kính để tạm dừng xoay cây
+            let newHoveredId = null;
+            isNearAnyGift = false;
+
+            if (pointerState.active && !giftModalActive) {
+                // Kiểm tra xem con trỏ có ở gần hộp quà nào (trong 1.6x bán kính) không
+                gifts.forEach(g => {
+                    if (g.opacityFactor >= 0.4) {
+                        const dist = Math.hypot(pointerState.x - g.screenPx.x, pointerState.y - g.screenPx.y);
+                        if (dist <= g.selectRadius * 1.6) {
+                            isNearAnyGift = true;
+                        }
+                        if (dist <= g.selectRadius) {
+                            g.lastHoverTime = now; // Cập nhật thời điểm hover để ân hạn 250ms
+                        }
+                    }
+                });
+
+                // Kiểm tra hộp quà đang hover trước đó (hệ số giữ 1.25)
+                if (hoveredGiftId !== null) {
+                    const currentGift = gifts.find(g => g.id === hoveredGiftId);
+                    if (currentGift && currentGift.opacityFactor >= 0.4) {
+                        const distToHovered = Math.hypot(pointerState.x - currentGift.screenPx.x, pointerState.y - currentGift.screenPx.y);
+                        if (distToHovered <= currentGift.selectRadius * 1.25) {
+                            newHoveredId = hoveredGiftId;
+                        }
+                    }
+                }
+
+                // Nếu chưa có hoặc đã rời xa, tìm quà hợp lệ gần nhất
+                if (newHoveredId === null) {
+                    let bestDist = Infinity;
+                    gifts.forEach(g => {
+                        if (g.opacityFactor >= 0.4) {
+                            const dist = Math.hypot(pointerState.x - g.screenPx.x, pointerState.y - g.screenPx.y);
+                            if (dist <= g.selectRadius && dist < bestDist) {
+                                bestDist = dist;
+                                newHoveredId = g.id;
+                            }
+                        }
+                    });
+                }
+            }
+
+            hoveredGiftId = newHoveredId;
+
+            // Đổi con trỏ chuột
+            if (renderer.domElement) {
+                renderer.domElement.style.cursor = (hoveredGiftId !== null && !giftModalActive) ? 'pointer' : 'default';
+            }
+
+            // 4. Áp dụng hiệu ứng hover, mờ quà phía sau và đung đưa hộp treo
+            gifts.forEach(gift => {
+                const isHovered = (hoveredGiftId === gift.id);
+
+                // Phóng to mượt 1.12 lần khi hover
+                const targetScale = isHovered ? 1.12 : 1.0;
+                gift.currentHoverScale += (targetScale - gift.currentHoverScale) * Math.min(1.0, delta * 12);
+
+                gift.sprite.scale.set(
+                    gift.baseWidth * gift.currentHoverScale,
+                    gift.baseHeight * gift.currentHoverScale,
+                    1
+                );
+
+                // Quầng sáng: opacity 0.25 (đóng), 0.55 (hover), 0.35 (đã mở)
+                let baseGlowOp = gift.isOpen ? 0.35 : 0.25;
+                if (isHovered) baseGlowOp = 0.55;
+
+                // Nếu modal đang mở, các quà khác bị làm tối (nhân 0.3)
+                const modalDim = giftModalActive ? 0.3 : 1.0;
+
+                gift.sprite.material.opacity = gift.opacityFactor * modalDim;
+                gift.glowSprite.material.opacity = baseGlowOp * gift.opacityFactor * modalDim;
+
+                gift.glowSprite.scale.set(
+                    gift.baseWidth * gift.currentHoverScale * 1.4,
+                    gift.baseHeight * gift.currentHoverScale * 1.4,
+                    1
+                );
+
+                // Hộp treo đung đưa nhẹ quanh móc treo (sprite.center = (0.5, 1))
+                if (gift.vitri === 'treo') {
+                    const rot = Math.sin(t * 1.5 + gift.phase) * 0.08;
+                    gift.sprite.material.rotation = rot;
+                    gift.glowSprite.material.rotation = rot;
+                }
+            });
+        }
+
+        // =========================================================================
+        // 5. MÁY TRẠNG THÁI THIỆP & HOẠT ẢNH MỞ / ĐÓNG (openGift / closeGift)
+        // =========================================================================
+        function openGift(id) {
+            if (!USE_GIFTS) return;
+            setupModalEventListeners();
+            if (modalState !== 'idle') {
+                if (DEBUG_GIFTS) console.log(`[gift] Bỏ qua mở quà ${id}: modalState = ${modalState}`);
+                return;
+            }
+
+            // Cooldown 600ms sau khi đóng thiệp để không tự mở lại do click dư
+            const now = performance.now();
+            if (now - lastCloseTime < 600) {
+                if (DEBUG_GIFTS) console.log(`[gift] Bỏ qua mở quà ${id}: đang trong cooldown (${Math.round(now - lastCloseTime)}ms < 600ms)`);
+                return;
+            }
+
+            const gift = gifts.find(g => g.id === id);
+            if (!gift) return;
+
+            if (DEBUG_GIFTS) console.log(`[gift] open id: ${id} (${gift.cfg.nhanVat})`);
+
+            // Đặt hoveredGiftId = null ngay khi mở thiệp để loại bỏ hoàn toàn hover cũ sót lại
+            hoveredGiftId = null;
+            if (renderer.domElement) renderer.domElement.style.cursor = 'default';
+
+            // Hủy các timer trước đó nếu có
+            if (openAnimTimer) clearTimeout(openAnimTimer);
+            if (closeAnimTimer) clearTimeout(closeAnimTimer);
+            if (safetyTimeout) clearTimeout(safetyTimeout);
+
+            modalState = 'opening';
+            giftModalActive = true;
+            currentOpenGiftId = id;
+
+            // Đổi texture sang gift_open_N
+            gift.isOpen = true;
+            gift.sprite.material.map = giftOpenTextures[gift.cfg.hop - 1];
+            gift.sprite.material.needsUpdate = true;
+
+            // Bắn hạt lấp lánh vàng tại vị trí quà
+            triggerGiftSparks(gift.sprite.position);
+
+            // Điền nội dung thiệp
+            const cfg = gift.cfg;
+            const recipientEl = document.getElementById('gift-card-recipient');
+            const titleEl = document.getElementById('gift-card-title');
+            const messageEl = document.getElementById('gift-card-message');
+            const footerEl = document.getElementById('gift-card-footer');
+            const senderEl = document.getElementById('gift-card-sender');
+            const ribbonEl = document.getElementById('gift-card-ribbon');
+            const charImg = document.getElementById('gift-character-img');
+            const charName = document.getElementById('gift-character-name');
+
+            if (recipientEl) recipientEl.innerText = TEN_NGUOI_NHAN;
+            if (titleEl) titleEl.innerText = cfg.tieuDe;
+            if (messageEl) messageEl.innerText = cfg.loiChuc;
+            if (ribbonEl) ribbonEl.style.backgroundColor = cfg.mauThiep;
+            if (charImg) charImg.src = `assets/char_${cfg.nhanVat}.png`;
+            if (charName) charName.innerText = cfg.tenNhanVat;
+
+            if (TEN_NGUOI_GUI && TEN_NGUOI_GUI.trim().length > 0) {
+                if (footerEl) footerEl.style.display = 'block';
+                if (senderEl) senderEl.innerText = `— ${TEN_NGUOI_GUI}`;
+            } else {
+                if (footerEl) footerEl.style.display = 'none';
+            }
+
+            // Tính tọa độ màn hình xuất phát của hộp quà để thiệp bay ra mượt mà từ hộp quà
+            const overlay = document.getElementById('gift-modal-overlay');
+            const cardEl = document.getElementById('gift-card');
+            const charWrapEl = document.getElementById('gift-character-wrapper');
+
+            if (overlay && cardEl) {
+                const startX = gift.screenPx.x;
+                const startY = gift.screenPx.y;
+                const centerX = window.innerWidth * 0.5;
+                const centerY = window.innerHeight * 0.5;
+                const dx = Math.round(startX - centerX);
+                const dy = Math.round(startY - centerY);
+
+                cardEl.style.setProperty('--origin-x', `${dx}px`);
+                cardEl.style.setProperty('--origin-y', `${dy}px`);
+                if (charWrapEl) {
+                    charWrapEl.style.setProperty('--char-dx', `${dx * 0.5}px`);
+                    charWrapEl.style.setProperty('--char-dy', `${dy * 0.5}px`);
+                }
+
+                overlay.style.display = 'flex';
+                void overlay.offsetWidth; // Force reflow
+                overlay.classList.remove('closing');
+                overlay.classList.add('active');
+
+                openAnimTimer = setTimeout(() => {
+                    overlay.classList.add('open');
+                    modalState = 'open';
+                    if (DEBUG_GIFTS) console.log('[gift] state -> open');
+                }, 25);
+
+                // Timer dự phòng: nếu sau 1000ms chưa chuyển 'open' thì ép về 'open'
+                safetyTimeout = setTimeout(() => {
+                    if (modalState === 'opening') {
+                        overlay.classList.add('open');
+                        modalState = 'open';
+                        if (DEBUG_GIFTS) console.log('[gift] fallback: forced state -> open');
+                    }
+                }, 1000);
+            }
+        }
+
+        function closeGift(closeSource = 'unknown') {
+            if (!USE_GIFTS) return;
+            // Cho phép đóng cả khi đang 'open' lẫn 'opening' (hủy hoạt ảnh mở, chuyển sang đóng ngay)
+            if (modalState !== 'open' && modalState !== 'opening') {
+                if (DEBUG_GIFTS) console.log(`[gift] Bỏ qua đóng: modalState = ${modalState}`);
+                return;
+            }
+
+            if (DEBUG_GIFTS) console.log(`[gift] close by: ${closeSource}, prev state: ${modalState}`);
+
+            // Hủy các timer đang chờ
+            if (openAnimTimer) {
+                clearTimeout(openAnimTimer);
+                openAnimTimer = null;
+            }
+            if (safetyTimeout) {
+                clearTimeout(safetyTimeout);
+                safetyTimeout = null;
+            }
+            if (closeAnimTimer) {
+                clearTimeout(closeAnimTimer);
+                closeAnimTimer = null;
+            }
+
+            modalState = 'closing';
+            hoveredGiftId = null; // Đặt hoveredId = null ngay khi đóng
+            lastCloseTime = performance.now(); // Ghi nhận thời điểm đóng cho cooldown 600ms
+
+            const overlay = document.getElementById('gift-modal-overlay');
+            if (overlay) {
+                overlay.classList.remove('open');
+                overlay.classList.add('closing');
+
+                closeAnimTimer = setTimeout(() => {
+                    overlay.classList.remove('active', 'closing');
+                    overlay.style.display = 'none';
+                    modalState = 'idle';
+                    giftModalActive = false;
+                    currentOpenGiftId = null;
+                    if (DEBUG_GIFTS) console.log('[gift] state -> idle (modal closed)');
+                }, 450); // Khớp với 0.45s transition
+            } else {
+                modalState = 'idle';
+                giftModalActive = false;
+                currentOpenGiftId = null;
+            }
+
+            // Timer an toàn dự phòng: sau 650ms luôn ép về trạng thái idle nếu transition bị lỗi
+            safetyTimeout = setTimeout(() => {
+                if (modalState === 'closing' || modalState === 'opening') {
+                    if (overlay) {
+                        overlay.classList.remove('active', 'open', 'closing');
+                        overlay.style.display = 'none';
+                    }
+                    modalState = 'idle';
+                    giftModalActive = false;
+                    currentOpenGiftId = null;
+                    if (DEBUG_GIFTS) console.log('[gift] safety fallback: forced state -> idle');
+                }
+            }, 650);
+        }
+
+        function triggerCharacterReaction() {
+            const charWrapper = document.getElementById('gift-character-wrapper');
+            if (!charWrapper) return;
+
+            charWrapper.classList.remove('react');
+            void charWrapper.offsetWidth;
+            charWrapper.classList.add('react');
+
+            // Tạo 3 trái tim bay lên
+            for (let i = 0; i < 3; i++) {
+                setTimeout(() => {
+                    const heart = document.createElement('div');
+                    heart.className = 'floating-heart';
+                    heart.innerText = '❤️';
+                    const offsetX = (Math.random() - 0.5) * 60;
+                    const targetX = offsetX + (Math.random() - 0.5) * 40;
+                    const targetY = -70 - Math.random() * 50;
+                    heart.style.left = `calc(50% + ${offsetX}px)`;
+                    heart.style.top = '25%';
+                    heart.style.setProperty('--tx', `${targetX}px`);
+                    heart.style.setProperty('--ty', `${targetY}px`);
+                    charWrapper.appendChild(heart);
+
+                    setTimeout(() => {
+                        if (heart.parentNode) heart.parentNode.removeChild(heart);
+                    }, 1200);
+                }, i * 140);
+            }
+        }
+
+        // Gắn sự kiện đóng thiệp & tương tác nhân vật (hàm setup bảo đảm luôn gán sự kiện thành công)
+        function setupModalEventListeners() {
+            const modalOverlay = document.getElementById('gift-modal-overlay');
+            if (modalOverlay && !modalOverlay._hasListeners) {
+                modalOverlay._hasListeners = true;
+                const handleOverlayClick = (e) => {
+                    if (e.target === modalOverlay || e.target.classList.contains('gift-modal-container')) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closeGift('backdrop');
+                    }
+                };
+                modalOverlay.addEventListener('click', handleOverlayClick);
+                modalOverlay.addEventListener('pointerup', handleOverlayClick);
+            }
+
+            // Nút đóng ×: gắn cả 'click' và 'pointerup' kèm stopPropagation & preventDefault
+            const giftCloseBtn = document.getElementById('gift-card-close');
+            if (giftCloseBtn && !giftCloseBtn._hasListeners) {
+                giftCloseBtn._hasListeners = true;
+                const handleCloseBtn = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeGift('button_close');
+                };
+                giftCloseBtn.addEventListener('click', handleCloseBtn);
+                giftCloseBtn.addEventListener('pointerup', handleCloseBtn);
+            }
+
+            const giftCardEl = document.getElementById('gift-card');
+            if (giftCardEl && !giftCardEl._hasListeners) {
+                giftCardEl._hasListeners = true;
+                giftCardEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                });
+                giftCardEl.addEventListener('pointerup', (e) => {
+                    e.stopPropagation();
+                });
+            }
+
+            const charWrapperEl = document.getElementById('gift-character-wrapper');
+            if (charWrapperEl && !charWrapperEl._hasListeners) {
+                charWrapperEl._hasListeners = true;
+                charWrapperEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    triggerCharacterReaction();
+                });
+                charWrapperEl.addEventListener('pointerup', (e) => {
+                    e.stopPropagation();
+                });
+            }
+        }
+        setupModalEventListeners();
+
+        // Lắng nghe sự kiện chuột và chạm trên renderer.domElement (Canvas bỏ qua mọi sự kiện khi thiệp đang mở)
+        if (renderer && renderer.domElement) {
+            renderer.domElement.addEventListener('pointermove', (e) => {
+                if (giftModalActive) return; // Bỏ qua sự kiện canvas khi thiệp mở
+                pointerState.x = e.clientX;
+                pointerState.y = e.clientY;
+                pointerState.active = true;
+                pointerState.source = e.pointerType || 'mouse';
+            });
+
+            renderer.domElement.addEventListener('pointerleave', () => {
+                if (giftModalActive) return;
+                pointerState.x = -1000;
+                pointerState.y = -1000;
+                pointerState.active = false;
+                hoveredGiftId = null;
+            });
+
+            // Chỉ cho phép openGift chạy từ pointerdown đặt trực tiếp trên canvas (e.target === renderer.domElement) khi state === 'idle'
+            renderer.domElement.addEventListener('pointerdown', (e) => {
+                if (giftModalActive || modalState !== 'idle') return;
+                if (e.target !== renderer.domElement) return;
+
+                pointerState.x = e.clientX;
+                pointerState.y = e.clientY;
+                pointerState.active = true;
+                pointerState.source = e.pointerType || 'mouse';
+
+                // Tính lại hit-test ngay lúc pointerdown, có ân hạn 250ms
+                const hitGiftId = performHitTest(e.clientX, e.clientY);
+                if (hitGiftId !== null) {
+                    openGift(hitGiftId);
+                }
+            });
+
+            renderer.domElement.addEventListener('pointerup', (e) => {
+                if (giftModalActive) return;
+                if (pointerState.source === 'touch') {
+                    pointerState.active = false;
+                    pointerState.x = -1000;
+                    pointerState.y = -1000;
+                }
+            });
         }
 
         // --- 3. TẠO BỘ TRANG TRÍ (UPDATE: ĐA DẠNG & PHÂN BỐ ĐỀU) ---
@@ -1941,6 +3128,10 @@
                 if (debugPanel) {
                     debugPanel.style.display = isDebugVisible ? 'block' : 'none';
                 }
+            } else if (e.key === 'Escape' || e.key === 'Esc') {
+                if (giftModalActive) {
+                    closeGift();
+                }
             }
         });
 
@@ -1986,17 +3177,52 @@
                 dbgSource.innerText = "Canvas 2D (Dự phòng)";
                 dbgSource.style.color = "#ffd166";
             }
+
+            if (USE_GIFTS) {
+                const dbgGiftCount = document.getElementById('dbg-gift-count');
+                const dbgGiftHover = document.getElementById('dbg-gift-hover');
+                const dbgModalState = document.getElementById('dbg-modal-state');
+                if (dbgGiftCount) dbgGiftCount.innerText = gifts.length;
+                if (dbgGiftHover) dbgGiftHover.innerText = (hoveredGiftId !== null) ? `${hoveredGiftId} (${GIFTS[hoveredGiftId - 1].nhanVat})` : 'none';
+                if (dbgModalState) dbgModalState.innerText = modalState;
+            }
         }
 
         function animate() {
             requestAnimationFrame(animate);
             const delta = Math.min(clock.getDelta(), 0.1);
 
-            treeContainer.rotation.y += 0.0015;
-            currentScale += (targetScale - currentScale) * 0.1;
-            treeContainer.scale.set(currentScale, currentScale, currentScale);
-            treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * 0.08;
-            treeContainer.rotation.y += (targetRotY * 0.04);
+            if (USE_GIFTS) {
+                // Tự động xoay cây: tạm dừng mượt về 0 trong 0.25s khi hover gần hộp quà hoặc chạm; khôi phục trong 0.6s
+                const isTouchDown = (pointerState.active && pointerState.source === 'touch');
+                const shouldPause = giftModalActive || (PAUSE_ON_HOVER && (isNearAnyGift || hoveredGiftId !== null || isTouchDown));
+
+                const targetAutoSpeed = shouldPause ? 0.0 : 0.0015;
+                const blendDuration = shouldPause ? 0.25 : 0.6;
+                const blendFactor = Math.min(1.0, delta / blendDuration);
+
+                treeAutoRotSpeed += (targetAutoSpeed - treeAutoRotSpeed) * blendFactor;
+                treeContainer.rotation.y += treeAutoRotSpeed;
+
+                // Khi thiệp đang mở: bỏ qua điều khiển xoay/zoom bằng cử chỉ tay
+                if (!giftModalActive) {
+                    currentScale += (targetScale - currentScale) * 0.1;
+                    treeContainer.scale.set(currentScale, currentScale, currentScale);
+                    treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * 0.08;
+                    treeContainer.rotation.y += (targetRotY * 0.04);
+                }
+
+                // Cập nhật hệ thống quà, quầng sáng và hạt lấp lánh
+                updateHover(delta);
+                updateGiftSparks(delta);
+            } else {
+                treeContainer.rotation.y += 0.0015;
+                currentScale += (targetScale - currentScale) * 0.1;
+                treeContainer.scale.set(currentScale, currentScale, currentScale);
+                treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * 0.08;
+                treeContainer.rotation.y += (targetRotY * 0.04);
+            }
+
             animateSnow();
             animateSanta(delta);
             animateTreeStar(delta); // Cập nhật hoạt ảnh ngôi sao đỉnh cây
@@ -2007,11 +3233,21 @@
             updateDebugPanel(performance.now());
             renderer.render(scene, camera);
         }
+
+        // Chạy fitFrame() khởi tạo kích thước khung hình
+        if (USE_GIFTS) {
+            fitFrame();
+        }
+
         animate();
+
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            if (USE_GIFTS) {
+                fitFrame();
+            }
             updateSantaSize();
         });
 
@@ -2084,6 +3320,7 @@
         });
 
     </script>
+
 </body>
 
 </html>
