@@ -771,7 +771,6 @@ h2 {
 
     <video class="input_video"></video>
     <div id="canvas-container"></div>
-    <canvas id="diag-canvas" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 15000; display: none;"></canvas>
 
     <!-- Khung preview camera đối chiếu góc dưới bên phải -->
     <div id="preview-container">
@@ -786,27 +785,6 @@ h2 {
         <span id="app-toast-text"></span>
         <button id="app-toast-close" title="Đóng">✕</button>
     </div>
-
-    <!-- Bảng Debug thông số Santa (Phần D: Phím D để bật/tắt) -->
-    <div id="debug-panel">
-        <div class="debug-title">🛠️ SANTA DEBUG (Phím D)</div>
-        <div>FPS: <span id="dbg-fps" class="val">60</span></div>
-        <div>Chất lượng: <span id="dbg-quality" class="val">high</span></div>
-        <div>Hạt cây thông: <span id="dbg-tree-particles" class="val">120000</span></div>
-        <div>Trạng thái: <span id="dbg-state" class="val">waiting</span></div>
-        <div>Hướng bay: <span id="dbg-dir" class="val">Trái ➔ Phải</span></div>
-        <div>Tiến độ bay: <span id="dbg-prog" class="val">0%</span></div>
-        <div>Quà hoạt động: <span id="dbg-gifts" class="val">0 / 15</span></div>
-        <div>Hạt hoạt động: <span id="dbg-particles" class="val">0 / 300</span></div>
-        <div>Nguồn texture: <span id="dbg-source" class="val">PNG (santa_sleigh.png)</span></div>
-        <div>Số quà: <span id="dbg-gift-count" class="val">8</span></div>
-        <div>Quà hover: <span id="dbg-gift-hover" class="val">none</span></div>
-        <div>Trạng thái thiệp: <span id="dbg-modal-state" class="val">idle</span></div>
-
-    </div>
-
-    <!-- Bảng đo hiệu năng (Phím P: bật/tắt, mặc định TẮT) -->
-    <div id="perf-panel"><div class="perf-title">PERF MONITOR (PHIM P)</div><div id="perf-body"></div></div>
 
     <!-- Container chứa bong bóng gợi ý mở quà -->
     <div id="gift-bubbles-container"></div>
@@ -851,16 +829,6 @@ h2 {
             gl_Position = projectionMatrix * mvPosition;
         }
     </script>
-    <script id="fragmentShader" type="x-shader/x-fragment">
-        varying vec3 vColor;
-        void main() {
-            float dist = distance(gl_PointCoord, vec2(0.5, 0.5));
-            if (dist > 0.5) discard;
-            float glow = (1.0 - dist * 2.0) * 0.5;
-            vec3 finalColor = vColor + vec3(glow);
-            gl_FragColor = vec4(finalColor, 1.0);
-        }
-    </script>
     <script id="fragmentShaderSoft" type="x-shader/x-fragment">
         uniform float uIntensity;
         varying vec3 vColor;
@@ -888,30 +856,10 @@ h2 {
 // 1. Sửa TEN_NGUOI_NHAN (tên người nhận) và TEN_NGUOI_GUI (để '' nếu không ký tên).
 // 2. Sửa loiMoi, tieuDe, loiChuc trong từng mục của mảng GIFTS bên dưới.
 // 3. Không đổi id, hop, vitri, nhanVat nếu bạn không thay ảnh trong assets/.
-// =========================================================================
+// Tên người nhận được dùng trong các lời chúc bên dưới.
 const TEN_NGUOI_NHAN = 'bạn';
+// Để trống nếu không muốn ký tên người gửi.
 const TEN_NGUOI_GUI = '';
-
-// =========================================================================
-// CẤU HÌNH HỆ THỐNG & HÀM ĐỌC THAM SỐ URL
-// =========================================================================
-const _urlParams = new URLSearchParams(window.location.search);
-function getParam(name) {
-    return _urlParams.get(name);
-}
-// Chỉ bật công cụ debug (H, D, P, S) khi chạy local hoặc có tham số ?debug=1
-const DEBUG_ENABLED = (getParam('debug') === '1') || ['localhost', '127.0.0.1'].includes(location.hostname);
-
-const USE_GIFTS = true;             // Bật/tắt hệ thống 8 hộp quà & thiệp chúc
-const GIFT_SIZE_MULT = 1.5;         // Hệ số phóng to hộp quà (mục tiêu cho ngón tay)
-const GIFT_MIN_SCALE = 0.7;         // Ngưỡng scale cây tối thiểu để chọn hộp quà
-const USE_GIFT_BUBBLES = true;      // Bật/tắt bong bóng gợi ý trên hộp quà
-let hasWarnedBubbleContainer = false;
-let hasWarnedNullBubbleEl = false;
-let isTreeTooSmall = false; // Hysteresis: true khi scale < 0.7, false khi scale >= 0.75
-function getBubbleMax() {
-    return (window.innerWidth < 700) ? 2 : 3;
-}
 
 const GIFTS = [
     // 1. Gấu
@@ -973,18 +921,22 @@ const GIFTS = [
 ];
 
 
-// --- 1. SETUP THREE.JS ---
-const container = document.getElementById('canvas-container');
-const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x010103, 0.015);
-
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.z = 50;
-camera.position.y = 5;
+// =========================================================================
+// CẤU HÌNH: tham số URL và nhận diện tay
+// =========================================================================
+const _urlParams = new URLSearchParams(window.location.search);
+function getParam(name) {
+    return _urlParams.get(name);
+}
+// Chỉ bật công cụ debug (H, D, P, S) khi chạy local hoặc có tham số ?debug=1
+const DEBUG_ENABLED = (getParam('debug') === '1') || ['localhost', '127.0.0.1'].includes(location.hostname);
 
 // Tham số URL (?hands=off, ?pr=1, ?q=high|medium|low, ?hl=worker|gpu|cpu|legacy, ?rate=N)
+// Bật HandLandmarker và chuỗi dự phòng.
 const USE_HAND_LANDMARKER = true;
+// Phiên bản tasks-vision đã ghim.
 const HAND_LANDMARKER_VERSION = '0.10.14';
+// Mô hình bàn tay dùng chung cho các chế độ.
 const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 const _paramHands = getParam('hands');
@@ -1002,6 +954,7 @@ if (_paramRate !== null) activeUrlParamsList.push(`rate=${_paramRate}`);
 const activeUrlParamsText = activeUrlParamsList.length > 0 ? activeUrlParamsList.join(', ') : 'none';
 
 // Hằng số tối ưu hiệu năng renderer, kích thước hạt theo zoom và làm mượt theo thời gian
+// Giới hạn mật độ điểm ảnh mặc định.
 const RENDER_PR_MAX = 1.5;
 let RENDER_PR = Math.min(window.devicePixelRatio || 1, RENDER_PR_MAX);
 if (_paramPr !== null) {
@@ -1010,7 +963,6 @@ if (_paramPr !== null) {
         RENDER_PR = Math.max(0.5, Math.min(2.0, parsedPr));
     }
 }
-const USE_ZOOM_POINT_SCALE = true;
 const QUALITY_AUTO = true;        // Chọn chất lượng một lần sau khi tải trang (false -> luôn 'high')
 const POINTER_IDLE_MS = 1200;     // Chuột đứng yên quá 1.2s coi là không còn live
 const HAND_LOST_GRACE_MS = 300;   // Giữ nguyên mục tiêu xoay/zoom trong 300ms đầu khi mất tay
@@ -1023,11 +975,106 @@ if (_paramRate !== null) {
     }
 }
 const MAX_DUTY = 0.3;             // Giới hạn tỉ lệ chiếm dụng luồng chính tối đa 30%
+// Thời gian làm mượt góc xoay.
 const SMOOTH_TAU_ROT = 0.12;
+// Thời gian làm mượt zoom.
 const SMOOTH_TAU_SCALE = 0.10;
+// Thời gian lọc nhiễu tín hiệu tay.
 const EMA_TAU = 0.06;
+// Thời gian làm mượt vị trí bong bóng.
 const BUBBLE_TAU = 0.04;
+// Độ phức tạp của mô hình legacy.
 const HANDS_MODEL_COMPLEXITY = 0;
+
+
+// --- Cây thông và ngôi sao ---
+// Cường độ sáng của hạt thân cây.
+const TREE_INTENSITY = 0.55;
+// Cường độ sáng của ngôi sao.
+const STAR_INTENSITY = 0.9;
+// Số hạt cây tối đa.
+const particleCount = 120000;
+// Bán kính viền ngoài ngôi sao.
+const STAR_RADIUS = 3.4;
+// Bán kính lõm của viền ngoài.
+const STAR_INNER = 0.41 * STAR_RADIUS;
+// Bán kính viền trong.
+const STAR_INNER_RADIUS = 0.5 * STAR_RADIUS;
+// Bán kính lõm của viền trong.
+const STAR_INNER_INNER = 0.41 * STAR_INNER_RADIUS;
+// Độ cao sao để hai chân chạm chóp cây.
+const STAR_POS_Y = 19.6 + STAR_RADIUS * 0.81;
+// Thời gian một tia lóe sáng.
+const FLARE_DURATION = 0.4;
+
+// --- Tuyết ---
+// Số hạt tuyết tròn.
+const snowCount = 3000;
+// Số bông tuyết có hình.
+const snowflakeCount = 600;
+
+// --- Santa và quà rơi ---
+// Dùng ảnh Santa; tắt để dùng canvas dự phòng.
+const USE_PNG_SLEIGH = true;
+// Vị trí đuôi xe theo tỉ lệ chiều rộng.
+const TAIL_OFFSET = 0.48;
+// Vị trí túi quà theo tỉ lệ chiều rộng.
+const GIFT_DROP_OFFSET = 0.28;
+// Độ sâu Santa phía sau cây.
+const SANTA_Z = -25;
+// Thời gian mỗi lượt bay.
+const FLIGHT_DURATION = 6.0;
+// Thứ tự khung hình chân tuần lộc dự phòng.
+const FRAME_SEQ = [0, 1, 2, 1];
+// Số quà rơi tối đa trong pool.
+const MAX_GIFTS = 15;
+// Số hạt đuôi và tia sáng tối đa.
+const TRAIL_COUNT = 300;
+
+// --- Hộp quà và thiệp ---
+const USE_GIFTS = true;             // Bật/tắt hệ thống 8 hộp quà & thiệp chúc
+const GIFT_SIZE_MULT = 1.5;         // Hệ số phóng to hộp quà (mục tiêu cho ngón tay)
+const GIFT_MIN_SCALE = 0.7;         // Ngưỡng scale cây tối thiểu để chọn hộp quà
+const USE_GIFT_BUBBLES = true;      // Bật/tắt bong bóng gợi ý trên hộp quà
+// Dừng xoay khi con trỏ gần quà.
+const PAUSE_ON_HOVER = true;
+// Số hạt lóe khi mở quà.
+const SPARK_COUNT = 45;
+
+// --- Điều khiển và chất lượng ---
+// Số giây mất tay trước khi đưa zoom về 1.
+const SCALE_RESET_DELAY = 3.0;
+// Thời gian làm mượt zoom trở về mặc định.
+const SCALE_RESET_TAU = 0.5;
+// Số hạt cây theo từng mức chất lượng.
+const QUALITY_MAP = { high: 120000, medium: 90000, low: 60000 };
+// Thông báo khi trình duyệt vẽ bằng CPU.
+const SOFTWARE_RENDER_MSG = "Trình duyệt đang vẽ bằng CPU nên hình sẽ bị giật. Hãy bật tăng tốc đồ họa: mở Chrome, vào Cài đặt, chọn Hệ thống, bật 'Dùng tăng tốc đồ họa khi có sẵn', rồi khởi động lại Chrome.";
+// Thông báo khi nhận diện tay chậm.
+const SLOW_HAND_MSG = "Máy hơi chậm nên cử chỉ tay có thể bị trễ. Bạn có thể bấm nút 📷 để tắt camera và dùng chuột hoặc chạm.";
+
+// --- Ảnh trang trí ---
+// Nguồn ảnh trang trí imageUrls.
+const imageUrls = [
+    'https://picsum.photos/400/600?random=1', // Thêm tham số ?random= để lấy ảnh khác nhau
+    'https://picsum.photos/400/600?random=2',
+    'https://picsum.photos/400/600?random=3',
+    'https://picsum.photos/400/600?random=4',
+    'https://picsum.photos/400/600?random=5'
+];
+// Nguồn ảnh trang trí bellUrl.
+const bellUrl = 'https://cdn-icons-png.flaticon.com/512/2454/2454263.png';
+// Nguồn ảnh trang trí santaUrl.
+const santaUrl = 'https://cdn-icons-png.flaticon.com/512/2361/2361814.png';
+
+// --- 1. SETUP THREE.JS ---
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x010103, 0.015);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.z = 50;
+camera.position.y = 5;
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1043,7 +1090,6 @@ const gpuName = gl
     : 'unknown';
 const gpuNameShort = gpuName.length > 60 ? gpuName.slice(0, 60) : gpuName;
 const isSoftwareRender = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpuName);
-console.info('[GPU]', { gpuName, isSoftwareRender });
 
 const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
 scene.add(ambientLight);
@@ -1053,49 +1099,32 @@ scene.add(treeContainer);
 const textureLoader = new THREE.TextureLoader();
 textureLoader.crossOrigin = 'Anonymous';
 
-// --- CẤU HÌNH SHADER CHỐNG CHÁY TRẮNG (VIỆC 1) ---
-const USE_SOFT_SHADER = true;
-const TREE_INTENSITY = 0.55;
-const STAR_INTENSITY = 0.9;
-
-
 // --- 2. TẠO CÂY THÔNG 120.000 HẠT (RẢI HẠT ĐỀU & CÂN BẰNG MÀU) ---
-// Cấu hình rải hạt đều theo diện tích và giảm dồn hạt ở chóp (khi false dùng code cũ)
-const USE_UNIFORM_TREE = true;
 
-const particleCount = 120000;
 const geometry = new THREE.BufferGeometry();
 const positions = new Float32Array(particleCount * 3);
 const colors = new Float32Array(particleCount * 3);
 const sizes = new Float32Array(particleCount);
 
-// Màu xanh thân cây: USE_UNIFORM_TREE dùng 0x2fb34f (xanh lá sáng tươi); false dùng 0x006400 cũ
-const colorGreen = USE_UNIFORM_TREE ? new THREE.Color(0x2fb34f) : new THREE.Color(0x006400);
-
-// Hạt trang trí: USE_UNIFORM_TREE chia tỉ lệ đỏ 40%, vàng 40%, trắng 20%; false chia đều 1/3
-const colorDecor = USE_UNIFORM_TREE
-    ? [
-        new THREE.Color(0xFF0000), new THREE.Color(0xFF0000), // Đỏ 40%
-        new THREE.Color(0xFFD700), new THREE.Color(0xFFD700), // Vàng 40%
-        new THREE.Color(0xFFFFFF)                              // Trắng 20%
-      ]
-    : [new THREE.Color(0xFF0000), new THREE.Color(0xFFD700), new THREE.Color(0xFFFFFF)];
+// Màu thân cây và tỉ lệ hạt trang trí: đỏ 40%, vàng 40%, trắng 20%.
+const colorGreen = new THREE.Color(0x2fb34f);
+const colorDecor = [
+    new THREE.Color(0xFF0000), new THREE.Color(0xFF0000),
+    new THREE.Color(0xFFD700), new THREE.Color(0xFFD700),
+    new THREE.Color(0xFFFFFF)
+];
 
 for (let i = 0; i < particleCount; i++) {
     const ix = i * 3;
     const angle = i * 0.002 + Math.random() * 0.1;
 
-    // Chiều cao: USE_UNIFORM_TREE giảm dồn hạt ở chóp (khoảng h > 35 vẫn giữ > 2% số hạt); false phân bố đều cũ
-    const h = USE_UNIFORM_TREE
-        ? 40 * (1 - Math.pow(Math.random(), 0.7))
-        : Math.random() * 40;
+    // Giảm dồn hạt ở chóp cây.
+    const h = 40 * (1 - Math.pow(Math.random(), 0.7));
     const y = h - 20;
     const maxRadius = (40 - h) * 0.45;
 
-    // Bán kính: USE_UNIFORM_TREE dùng Math.sqrt rải đều theo diện tích mặt cắt (hết cột trắng giữa); false dồn trục
-    const radius = USE_UNIFORM_TREE
-        ? Math.sqrt(Math.random()) * maxRadius
-        : Math.random() * maxRadius;
+    // Rải hạt đều theo diện tích mặt cắt.
+    const radius = Math.sqrt(Math.random()) * maxRadius;
 
     positions[ix] = radius * Math.cos(angle) + (Math.random() - 0.5);
     positions[ix + 1] = y;
@@ -1105,18 +1134,9 @@ for (let i = 0; i < particleCount; i++) {
     let size = 0.8;
     const rand = Math.random();
 
-    if (USE_UNIFORM_TREE) {
-        // Giảm tỉ lệ hạt trang trí từ 7% xuống 4% (rand > 0.96), giảm size từ 1.8 xuống 1.3
-        if (rand > 0.96) {
-            color = colorDecor[Math.floor(Math.random() * colorDecor.length)];
-            size = 1.3;
-        }
-    } else {
-        // Code cũ
-        if (rand > 0.93) {
-            color = colorDecor[Math.floor(Math.random() * colorDecor.length)];
-            size = 1.8;
-        }
+    if (rand > 0.96) {
+        color = colorDecor[Math.floor(Math.random() * colorDecor.length)];
+        size = 1.3;
     }
 
     colors[ix] = color.r; colors[ix + 1] = color.g; colors[ix + 2] = color.b;
@@ -1125,15 +1145,11 @@ for (let i = 0; i < particleCount; i++) {
 geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
 geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
-// Thân cây dùng shader mềm khi USE_SOFT_SHADER = true để chống cháy trắng; false dùng shader cũ
+// Shader mềm chống cháy trắng cho thân cây.
 const particleMaterial = new THREE.ShaderMaterial({
     vertexShader: document.getElementById('vertexShader').textContent,
-    fragmentShader: USE_SOFT_SHADER
-        ? document.getElementById('fragmentShaderSoft').textContent
-        : document.getElementById('fragmentShader').textContent,
-    uniforms: USE_SOFT_SHADER
-        ? { uIntensity: { value: TREE_INTENSITY }, uPointScale: { value: 1.0 } }
-        : { uPointScale: { value: 1.0 } },
+    fragmentShader: document.getElementById('fragmentShaderSoft').textContent,
+    uniforms: { uIntensity: { value: TREE_INTENSITY }, uPointScale: { value: 1.0 } },
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     transparent: true
@@ -1143,12 +1159,7 @@ treeContainer.add(treeParticles);
 
 // --- 2.1. NGÔI SAO RỖNG RUỘT BẰNG ĐÈN HẠT TRÊN ĐỈNH CÂY (VIỆC 2) ---
 // Hằng số bán kính ngôi sao
-const STAR_RADIUS = 3.4;
-const STAR_INNER = 0.41 * STAR_RADIUS; // Bán kính trong viền ngoài (~1.394)
-const STAR_INNER_RADIUS = 0.5 * STAR_RADIUS; // Bán kính ngoài viền trong (1.7)
-const STAR_INNER_INNER = 0.41 * STAR_INNER_RADIUS; // Bán kính trong viền trong (~0.697)
 // Hai chân dưới của sao nằm sát chóp cây (đỉnh cây tại y = 20): y = 19.6 + STAR_RADIUS * 0.81 (không có cuống)
-const STAR_POS_Y = 19.6 + STAR_RADIUS * 0.81;
 
 // 1. Tọa độ 10 đỉnh của viền ngoài và 10 đỉnh của viền trong (sao 5 cánh hướng đỉnh lên trên)
 const starOuterVerts = [];
@@ -1396,7 +1407,6 @@ const starTipCoords = [
 let starAnimTime = 0;
 let flareTimer = 2.0 + Math.random() * 2.0; // Mỗi 2 đến 4 giây một lần (ngẫu nhiên)
 let flareAnimTime = 0;
-const FLARE_DURATION = 0.4; // Sáng lên rồi tắt trong 0.4 giây
 let isFlaring = false;
 
 function animateTreeStar(delta) {
@@ -1450,13 +1460,6 @@ const decorGroup = new THREE.Group();
 treeContainer.add(decorGroup);
 
 // 3.1. Ảnh kỷ niệm (Đã sửa link để đa dạng ảnh)
-const imageUrls = [
-    'https://picsum.photos/400/600?random=1', // Thêm tham số ?random= để lấy ảnh khác nhau
-    'https://picsum.photos/400/600?random=2',
-    'https://picsum.photos/400/600?random=3',
-    'https://picsum.photos/400/600?random=4',
-    'https://picsum.photos/400/600?random=5'
-];
 
 imageUrls.forEach((url, index) => {
     textureLoader.load(url, (texture) => {
@@ -1562,8 +1565,6 @@ addSpriteDecor(
 
 
 // Thêm Chuông và Santa (Giữ nguyên)
-const bellUrl = 'https://cdn-icons-png.flaticon.com/512/2454/2454263.png';
-const santaUrl = 'https://cdn-icons-png.flaticon.com/512/2361/2361814.png';
 addIcons(bellUrl, 25, 2.5, 0xffffaa);
 addIcons(santaUrl, 15, 3.0, 0xffffff);
 
@@ -1635,7 +1636,6 @@ function createSnowflakeTexture() {
 }
 
 
-const snowCount = 3000;
 const snowGeo = new THREE.BufferGeometry();
 const snowPos = new Float32Array(snowCount * 3);
 const snowVelocities = [];
@@ -1651,7 +1651,6 @@ const snowSystem = new THREE.Points(snowGeo, snowMat);
 scene.add(snowSystem);
 
 // --- SNOWFLAKE SYSTEM (bông tuyết có hình) ---
-const snowflakeCount = 600;
 
 const snowflakeGeo = new THREE.BufferGeometry();
 const snowflakePos = new Float32Array(snowflakeCount * 3);
@@ -1714,13 +1713,8 @@ function animateSnow() {
 
 // --- 4.1. HỆ THỐNG SANTA BAY & THẢ QUÀ (HIỆU ỨNG NỀN CAO CẤP) ---
 // PHẦN B: Hằng số cấu hình & Tỉ lệ offset phía sau xe (đọc từ hình ảnh thực tế)
-const USE_PNG_SLEIGH = true; // Đặt false để ép dùng bộ texture canvas dự phòng
-const TAIL_OFFSET = 0.48;    // Đuôi xe trượt tuyết ở phía sau xe (~48% chiều rộng tính từ tâm)
-const GIFT_DROP_OFFSET = 0.28; // Túi quà phía sau xe (~28% chiều rộng tính từ tâm)
 
 // Độ sâu Z phía sau cây thông
-const SANTA_Z = -25;
-const FLIGHT_DURATION = 6.0; // 1 lượt bay kéo dài 6 giây
 
 // Các biến kích thước tính theo khung nhìn màn hình
 let visibleHeight = 86.6;
@@ -1974,7 +1968,6 @@ function createSleighTextures() {
 }
 
 const { sleighFramesRight, sleighFramesLeft } = createSleighTextures();
-const FRAME_SEQ = [0, 1, 2, 1]; // Chu kỳ chân tuần lộc canvas: A -> B -> C -> B
 
 // Biến lưu trữ texture PNG
 let pngSleighTexRight = null;
@@ -2191,7 +2184,6 @@ giftsLoader.load(
 );
 
 // Pool tối đa 15 món quà rơi với chiều sâu 3D
-const MAX_GIFTS = 15;
 const giftPool = [];
 for (let i = 0; i < MAX_GIFTS; i++) {
     const mat = new THREE.SpriteMaterial({
@@ -2250,7 +2242,6 @@ function updateSantaSize() {
 updateSantaSize(); // Khởi tạo kích thước ban đầu
 
 // Pool hạt lấp lánh (Sparkle trail) 300 hạt (dùng chung cho đuôi xe, vệt quà, tia nổ tan)
-const TRAIL_COUNT = 300;
 const trailGeo = new THREE.BufferGeometry();
 const trailPositions = new Float32Array(TRAIL_COUNT * 3);
 const trailColors = new Float32Array(TRAIL_COUNT * 3);
@@ -2643,18 +2634,21 @@ function animateSanta(delta) {
 
 
 
+let hasWarnedBubbleContainer = false;
+let hasWarnedNullBubbleEl = false;
+let isTreeTooSmall = false; // Hysteresis: true khi scale < 0.7, false khi scale >= 0.75
+function getBubbleMax() {
+    return (window.innerWidth < 700) ? 2 : 3;
+}
+
 // =========================================================================
 // --- 2.2. HỆ THỐNG 8 HỘP QUÀ QUANH CÂY & THIỆP CHÚC MỪNG (USE_GIFTS) ---
 // =========================================================================
-const PAUSE_ON_HOVER = true; // Tạm dừng xoay cây khi con trỏ ở gần hộp quà (VIỆC 3)
-const DEBUG_GIFTS = false;   // In log theo dõi trạng thái mở/đóng thiệp
 
 let modalState = 'idle'; // 'idle' | 'opening' | 'open' | 'closing'
 let giftModalActive = false;
 let hoveredGiftId = null;
 let currentOpenGiftId = null;
-let treeAutoRotSpeed = 0.0015;
-let isNearAnyGift = false;
 let lastCloseTime = 0;       // Cooldown 600ms sau khi đóng thiệp
 let openAnimTimer = null;    // Timer mở hoạt ảnh thiệp
 let closeAnimTimer = null;   // Timer đóng hoạt ảnh thiệp
@@ -2688,11 +2682,9 @@ const giftClosedTextures = [];
 const giftOpenTextures = [];
 
 // Pool hạt lấp lánh khi mở hộp quà (Spark Burst)
-const SPARK_COUNT = 45;
 const sparkGeo = new THREE.BufferGeometry();
 const sparkPositions = new Float32Array(SPARK_COUNT * 3);
 const sparkVelocities = [];
-const sparkLifes = new Float32Array(SPARK_COUNT);
 for (let i = 0; i < SPARK_COUNT; i++) {
     sparkVelocities.push(new THREE.Vector3());
 }
@@ -2726,7 +2718,6 @@ function triggerGiftSparks(pos) {
             Math.cos(phi) * speed * 0.8 + 2.5,
             Math.sin(phi) * Math.sin(theta) * speed
         );
-        sparkLifes[i] = 0.5 + Math.random() * 0.4;
     }
     sparkGeo.attributes.position.needsUpdate = true;
     sparkMat.opacity = 1.0;
@@ -3067,7 +3058,6 @@ function fitFrame() {
 // =========================================================================
 // 4. LUẬT CHỌN HỘP QUÀ, TÍNH HIT-TEST & HOVER (VIỆC 2)
 // =========================================================================
-const _tempWorldPos = new THREE.Vector3();
 const _tempTreeWorldPos = new THREE.Vector3();
 const _tempCamWorldPos = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
@@ -3825,21 +3815,18 @@ function openGift(id) {
     if (!USE_GIFTS) return;
     setupModalEventListeners();
     if (modalState !== 'idle') {
-        if (DEBUG_GIFTS) console.log(`[gift] Bỏ qua mở quà ${id}: modalState = ${modalState}`);
         return;
     }
 
     // Cooldown 600ms sau khi đóng thiệp để không tự mở lại do click dư
     const now = performance.now();
     if (now - lastCloseTime < 600) {
-        if (DEBUG_GIFTS) console.log(`[gift] Bỏ qua mở quà ${id}: đang trong cooldown (${Math.round(now - lastCloseTime)}ms < 600ms)`);
         return;
     }
 
     const gift = gifts.find(g => g.id === id);
     if (!gift) return;
 
-    if (DEBUG_GIFTS) console.log(`[gift] open id: ${id} (${gift.cfg.nhanVat})`);
 
     // Đặt hoveredGiftId = null ngay khi mở thiệp để loại bỏ hoàn toàn hover cũ sót lại
     hoveredGiftId = null;
@@ -3915,7 +3902,6 @@ function openGift(id) {
         openAnimTimer = setTimeout(() => {
             overlay.classList.add('open');
             modalState = 'open';
-            if (DEBUG_GIFTS) console.log('[gift] state -> open');
         }, 25);
 
         // Timer dự phòng: nếu sau 1000ms chưa chuyển 'open' thì ép về 'open'
@@ -3923,7 +3909,6 @@ function openGift(id) {
             if (modalState === 'opening') {
                 overlay.classList.add('open');
                 modalState = 'open';
-                if (DEBUG_GIFTS) console.log('[gift] fallback: forced state -> open');
             }
         }, 1000);
     }
@@ -3933,11 +3918,9 @@ function closeGift(closeSource = 'unknown') {
     if (!USE_GIFTS) return;
     // Cho phép đóng cả khi đang 'open' lẫn 'opening' (hủy hoạt ảnh mở, chuyển sang đóng ngay)
     if (modalState !== 'open' && modalState !== 'opening') {
-        if (DEBUG_GIFTS) console.log(`[gift] Bỏ qua đóng: modalState = ${modalState}`);
         return;
     }
 
-    if (DEBUG_GIFTS) console.log(`[gift] close by: ${closeSource}, prev state: ${modalState}`);
 
     // Hủy các timer đang chờ
     if (openAnimTimer) {
@@ -3968,7 +3951,6 @@ function closeGift(closeSource = 'unknown') {
             modalState = 'idle';
             giftModalActive = false;
             currentOpenGiftId = null;
-            if (DEBUG_GIFTS) console.log('[gift] state -> idle (modal closed)');
         }, 450); // Khớp với 0.45s transition
     } else {
         modalState = 'idle';
@@ -3986,7 +3968,6 @@ function closeGift(closeSource = 'unknown') {
             modalState = 'idle';
             giftModalActive = false;
             currentOpenGiftId = null;
-            if (DEBUG_GIFTS) console.log('[gift] safety fallback: forced state -> idle');
         }
     }, 650);
 }
@@ -4112,21 +4093,7 @@ if (renderer && renderer.domElement) {
         } else if (USE_GIFTS) {
             // MỤC 4: Chẩn đoán bấm trượt
             lastClickMiss = { x: e.clientX, y: e.clientY, t: performance.now() };
-            if (DEBUG_GIFTS && gifts.length > 0) {
-                let nearestGift = null;
-                let minD = Infinity;
-                gifts.forEach(g => {
-                    const d = Math.hypot(e.clientX - g.screenPx.x, e.clientY - g.screenPx.y);
-                    if (d < minD) {
-                        minD = d;
-                        nearestGift = g;
-                    }
-                });
-                if (nearestGift) {
-                    const check = isGiftSelectable(nearestGift, performance.now());
-                    console.log(`[gift click miss] Hộp gần nhất: #${nearestGift.id} (${nearestGift.cfg.nhanVat}), khoảng cách: ${minD.toFixed(1)}px, bán kính: ${nearestGift.selectRadius.toFixed(1)}px, lý do: ${check.selectable ? 'CLICK NGOÀI BÁN KÍNH CHỌN' : check.reason}`);
-                }
-            }
+
         }
     });
 
@@ -4141,10 +4108,36 @@ if (renderer && renderer.domElement) {
 }
 
 
+// Chỉ tạo bảng chẩn đoán khi chạy local hoặc có ?debug=1.
+if (DEBUG_ENABLED) {
+    document.body.insertAdjacentHTML('beforeend', `
+    <canvas id="diag-canvas" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 15000; display: none;"></canvas>
+    <!-- Bảng Debug thông số Santa (Phần D: Phím D để bật/tắt) -->
+    <div id="debug-panel">
+        <div class="debug-title">🛠️ SANTA DEBUG (Phím D)</div>
+        <div>FPS: <span id="dbg-fps" class="val">60</span></div>
+        <div>Chất lượng: <span id="dbg-quality" class="val">high</span></div>
+        <div>Hạt cây thông: <span id="dbg-tree-particles" class="val">120000</span></div>
+        <div>Trạng thái: <span id="dbg-state" class="val">waiting</span></div>
+        <div>Hướng bay: <span id="dbg-dir" class="val">Trái ➔ Phải</span></div>
+        <div>Tiến độ bay: <span id="dbg-prog" class="val">0%</span></div>
+        <div>Quà hoạt động: <span id="dbg-gifts" class="val">0 / 15</span></div>
+        <div>Hạt hoạt động: <span id="dbg-particles" class="val">0 / 300</span></div>
+        <div>Nguồn texture: <span id="dbg-source" class="val">PNG (santa_sleigh.png)</span></div>
+        <div>Số quà: <span id="dbg-gift-count" class="val">8</span></div>
+        <div>Quà hover: <span id="dbg-gift-hover" class="val">none</span></div>
+        <div>Trạng thái thiệp: <span id="dbg-modal-state" class="val">idle</span></div>
+
+    </div>
+
+    <!-- Bảng đo hiệu năng (Phím P: bật/tắt, mặc định TẮT) -->
+    <div id="perf-panel"><div class="perf-title">PERF MONITOR (PHIM P)</div><div id="perf-body"></div></div>
+
+    `);
+}
+
 // --- 5. LOGIC ANIMATION & HAND CONTROL ---
 let targetScale = 1; let currentScale = 1; let targetRotY = 0; let targetRotX = 0.1;
-const SCALE_RESET_DELAY = 3.0; // Giây không thấy tay liên tục trước khi tự về 1.0
-const SCALE_RESET_TAU = 0.5;   // Hằng số thời gian làm mượt về 1.0 (giây)
 let noHandStartTime = null;    // Thời điểm bắt đầu mất dấu tay (performance.now())
 let handLostLastTime = null;   // Thời điểm khung mất tay gần nhất (tính dt sau grace 300ms)
 let isHandVisible = false;     // Có đang thấy tay hay không
@@ -4183,7 +4176,6 @@ let frameCount = 0;
 let currentFps = 60;
 
 // --- CHẤT LƯỢNG CHỌN MỘT LẦN (QUALITY_AUTO hoặc tham số URL ?q=high|medium|low) ---
-const QUALITY_MAP = { high: 120000, medium: 90000, low: 60000 };
 let qualityLevel = 'high';
 let activeTreeParticleCount = 120000;
 let qualityDecided = false;
@@ -4200,8 +4192,6 @@ function applyQualityLevel(level) {
     qualityDecided = true;
 }
 
-const SOFTWARE_RENDER_MSG = "Trình duyệt đang vẽ bằng CPU nên hình sẽ bị giật. Hãy bật tăng tốc đồ họa: mở Chrome, vào Cài đặt, chọn Hệ thống, bật 'Dùng tăng tốc đồ họa khi có sẵn', rồi khởi động lại Chrome.";
-const SLOW_HAND_MSG = "Máy hơi chậm nên cử chỉ tay có thể bị trễ. Bạn có thể bấm nút 📷 để tắt camera và dùng chuột hoặc chạm.";
 const toastEl = document.getElementById('app-toast');
 const toastTextEl = document.getElementById('app-toast-text');
 const toastCloseBtn = document.getElementById('app-toast-close');
@@ -4273,14 +4263,10 @@ const dbgParticles = document.getElementById('dbg-particles');
 const dbgSource = document.getElementById('dbg-source');
 let lastPreviewZoomText = '';
 
-// Ẩn hướng dẫn debug & xóa bảng debug khi chạy ở chế độ sản xuất (DEBUG_ENABLED = false)
+// Ẩn hướng dẫn debug trên bản chạy thật.
 if (!DEBUG_ENABLED) {
     const dbgHintEl = document.getElementById('debug-instruction-line');
     if (dbgHintEl) dbgHintEl.style.display = 'none';
-    if (debugPanel && debugPanel.parentNode) debugPanel.parentNode.removeChild(debugPanel);
-    if (perfPanel && perfPanel.parentNode) perfPanel.parentNode.removeChild(perfPanel);
-    const dcEl = document.getElementById('diag-canvas');
-    if (dcEl && dcEl.parentNode) dcEl.parentNode.removeChild(dcEl);
 }
 
 window.addEventListener('keydown', (e) => {
@@ -4619,62 +4605,62 @@ async function createWorkerHandTracker(options) {
     async function initializeWorker(url, workerOptions) {
         worker = new Worker(url, workerOptions);
         await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-            try { worker.terminate(); } catch (_) {}
-            reject(new Error('Worker init timeout (15s)'));
-        }, 15000);
+            const timer = setTimeout(() => {
+                try { worker.terminate(); } catch (_) {}
+                reject(new Error('Worker init timeout (15s)'));
+            }, 15000);
 
-        worker.onmessage = (e) => {
-            const m = e.data;
-            if (!m) return;
-            if (!workerReady) {
-                if (m.type === 'ready') {
-                    workerReady = true;
-                    clearTimeout(timer);
-                    resolve();
-                } else if (m.type === 'error') {
+            worker.onmessage = (e) => {
+                const m = e.data;
+                if (!m) return;
+                if (!workerReady) {
+                    if (m.type === 'ready') {
+                        workerReady = true;
+                        clearTimeout(timer);
+                        resolve();
+                    } else if (m.type === 'error') {
+                        clearTimeout(timer);
+                        try { worker.terminate(); } catch (_) {}
+                        reject(new Error(m.message || 'Worker init error'));
+                    }
+                    return;
+                }
+                if (m.type === 'result') {
+                    workerBusy = false;
+                    const inferMs = Number.isFinite(m.inferMs) ? m.inferMs : 0;
+                    if (warmupLeft > 0) {
+                        warmupLeft--;
+                    } else {
+                        inferSamples.push(inferMs);
+                        if (inferSamples.length > 8) inferSamples.shift();
+                        avgInferMs = calcMedian(inferSamples);
+                    }
+                    if (typeof onResult === 'function') {
+                        onResult({
+                            multiHandLandmarks: m.lm ? [m.lm] : [],
+                            image: video,
+                            inferMs: inferMs,
+                            avgInferMs: avgInferMs,
+                            interval: currentInterval
+                        });
+                    }
+                }
+            };
+
+            worker.onerror = (err) => {
+                if (!workerReady) {
                     clearTimeout(timer);
                     try { worker.terminate(); } catch (_) {}
-                    reject(new Error(m.message || 'Worker init error'));
+                    reject(new Error(String((err && err.message) || err || 'Worker script error')));
                 }
-                return;
-            }
-            if (m.type === 'result') {
-                workerBusy = false;
-                const inferMs = Number.isFinite(m.inferMs) ? m.inferMs : 0;
-                if (warmupLeft > 0) {
-                    warmupLeft--;
-                } else {
-                    inferSamples.push(inferMs);
-                    if (inferSamples.length > 8) inferSamples.shift();
-                    avgInferMs = calcMedian(inferSamples);
-                }
-                if (typeof onResult === 'function') {
-                    onResult({
-                        multiHandLandmarks: m.lm ? [m.lm] : [],
-                        image: video,
-                        inferMs: inferMs,
-                        avgInferMs: avgInferMs,
-                        interval: currentInterval
-                    });
-                }
-            }
-        };
+            };
 
-        worker.onerror = (err) => {
-            if (!workerReady) {
-                clearTimeout(timer);
-                try { worker.terminate(); } catch (_) {}
-                reject(new Error(String((err && err.message) || err || 'Worker script error')));
-            }
-        };
-
-        worker.postMessage({
-            type: 'init',
-            wasmUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
-            modelUrl: HAND_MODEL_URL
+            worker.postMessage({
+                type: 'init',
+                wasmUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+                modelUrl: HAND_MODEL_URL
+            });
         });
-    });
 
     }
 
@@ -5228,9 +5214,7 @@ function animate() {
     }
 
     // Cập nhật kích thước hạt theo zoom và pixel ratio (chống cháy trắng khi thu nhỏ)
-    const ps = USE_ZOOM_POINT_SCALE
-        ? (RENDER_PR / (window.devicePixelRatio || 1)) * Math.max(0.35, treeContainer.scale.x)
-        : 1.0;
+    const ps = (RENDER_PR / (window.devicePixelRatio || 1)) * Math.max(0.35, treeContainer.scale.x);
     particleMaterial.uniforms.uPointScale.value = ps;
     starParticleMaterial.uniforms.uPointScale.value = ps;
 
