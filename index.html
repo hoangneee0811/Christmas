@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <!-- Google Fonts cho thiệp Giáng Sinh (Pacifico & Patrick Hand) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&family=Pacifico&family=Patrick+Hand&display=swap" rel="stylesheet">
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Christmas Tree - Final Deluxe</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+
+<body>
+
+    <div id="ui-container">
+        <h2>🎄 Grand Galaxy Tree</h2>
+        <div class="instructions">
+            ✨ <b>120.000 hạt</b> ánh sáng.<br>
+            🖼️ <b>5 ảnh</b> đa dạng & phân bố đều.<br>
+            🔔 <b>Chuông</b> & 🎅 <b>Santa</b>.<br>
+            ❄️ <b>Tuyết rơi</b> (hạt tròn mềm).<br><br>
+            Sử dụng <b>MỘT</b> bàn tay:<br>
+            ❄️ <span class="highlight">ZOOM:</span> Chụm ngón tay cái & trỏ.<br>
+            ❄️ <span class="highlight">XOAY:</span> Di chuyển cả bàn tay.<br><br>
+            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b><span id="debug-instruction-line"><br>🔍 <b>Phím H:</b> Bật/tắt vòng chẩn đoán chọn quà.</span>
+        </div>
+        <div id="statusText" class="status">⏳ Đang trang trí cây thông...</div>
+    </div>
+
+    <video class="input_video"></video>
+    <div id="canvas-container"></div>
+
+    <!-- Khung preview camera đối chiếu góc dưới bên phải -->
+    <div id="preview-container">
+        <button id="toggle-camera-btn" title="Tắt/Bật camera">📷</button>
+        <button id="toggle-preview-btn" title="Bật/Tắt preview">👁️</button>
+        <canvas id="preview-canvas" width="320" height="240"></canvas>
+        <div id="preview-zoom">Zoom: 1.00</div>
+    </div>
+
+    <!-- Thông báo nổi (toast) cảnh báo hiệu năng -->
+    <div id="app-toast" role="status" aria-live="polite">
+        <span id="app-toast-text"></span>
+        <button id="app-toast-close" title="Đóng">✕</button>
+    </div>
+
+    <!-- Container chứa bong bóng gợi ý mở quà -->
+    <div id="gift-bubbles-container"></div>
+
+    <!-- Lớp phủ Modal thiệp và nhân vật khi mở hộp quà -->
+    <div id="gift-modal-overlay" class="gift-modal-overlay" style="display: none;">
+        <div class="gift-modal-container">
+            <!-- Thiệp chúc mừng -->
+            <div class="gift-card" id="gift-card">
+                <button class="gift-card-close" id="gift-card-close" title="Đóng thiệp">×</button>
+                <div class="gift-card-ribbon" id="gift-card-ribbon"></div>
+                <div class="gift-card-bow">🎀</div>
+                <div class="gift-card-header">
+                    <div class="gift-card-to">Thân gửi <span id="gift-card-recipient">bạn</span>,</div>
+                    <h3 class="gift-card-title" id="gift-card-title">Tiêu đề</h3>
+                </div>
+                <div class="gift-card-body">
+                    <p id="gift-card-message">Nội dung lời chúc...</p>
+                </div>
+                <div class="gift-card-footer" id="gift-card-footer" style="display: none;">
+                    <span class="gift-card-from" id="gift-card-sender"></span>
+                </div>
+            </div>
+
+            <!-- Nhân vật minh họa đi kèm -->
+            <div class="gift-character-wrapper" id="gift-character-wrapper" title="Bấm vào nhân vật để tương tác!">
+                <img class="gift-character-img" id="gift-character-img" src="" alt="Nhân vật">
+                <div class="gift-character-name" id="gift-character-name">Tên nhân vật</div>
+            </div>
+        </div>
+    </div>
+
+    <script id="vertexShader" type="x-shader/x-vertex">
+        uniform float uPointScale;
+        attribute float aSize;
+        attribute vec3 aColor;
+        varying vec3 vColor;
+        void main() {
+            vColor = aColor;
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = max(1.0, aSize * uPointScale * (300.0 / -mvPosition.z));
+            gl_Position = projectionMatrix * mvPosition;
+        }
+    </script>
+    <script id="fragmentShaderSoft" type="x-shader/x-fragment">
+        uniform float uIntensity;
+        varying vec3 vColor;
+        void main() {
+            float dist = distance(gl_PointCoord, vec2(0.5));
+            if (dist > 0.5) discard;
+            float falloff = 1.0 - dist * 2.0;
+            float k = uIntensity * (0.35 + 0.65 * falloff);
+            gl_FragColor = vec4(vColor * k, 1.0);
+        }
+    </script>
+
+    <script defer src="js/config.js"></script>
+    <script defer src="js/scene.js"></script>
+    <script defer src="js/snow.js"></script>
+    <script defer src="js/santa.js"></script>
+    <script defer src="js/gifts.js"></script>
+    <script defer src="js/ui.js"></script>
+    <script defer src="js/hand-tracker.js"></script>
+    <script defer src="js/hand-control.js"></script>
+    <script defer src="js/main.js"></script>
+</body>
+
+</html>
