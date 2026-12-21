@@ -52,3 +52,4 @@ self.onmessage = async (e) => {
         });
     }
 };
+
