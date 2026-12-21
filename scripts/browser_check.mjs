@@ -85,10 +85,15 @@ try {
     assert.notEqual(frameBefore.snow,frameAfter.snow);
     assert.ok(frameAfter.star > frameBefore.star);
     // Chọn hộp qua vùng hit-test và sự kiện con trỏ thực tế của canvas.
-    const gift = await evaluate(`(() => { const g = gifts.find(g => isGiftSelectable(g).selectable); return {id:g.id, x:g.screenPx.x, y:g.screenPx.y}; })()`);
-    await cdp('Input.dispatchMouseEvent', {type:'mouseMoved', x:gift.x, y:gift.y});
-    await cdp('Input.dispatchMouseEvent', {type:'mousePressed', x:gift.x, y:gift.y, button:'left', clickCount:1});
-    await cdp('Input.dispatchMouseEvent', {type:'mouseReleased', x:gift.x, y:gift.y, button:'left', clickCount:1});
+    // Lấy tọa độ và gửi sự kiện trong cùng lượt JS để tránh cây trôi trong lúc
+    // suy luận legacy chặn giữa hai lệnh CDP. Vẫn chạy hit-test và listener thật.
+    const gift = await evaluate(`(() => {
+        updateHover(0);
+        const g = gifts.find(g => isGiftSelectable(g).selectable && g.opacityFactor > 0.9);
+        const options = {clientX:g.screenPx.x,clientY:g.screenPx.y,pointerType:'mouse',bubbles:true};
+        for (const type of ['pointermove','pointerdown','pointerup']) renderer.domElement.dispatchEvent(new PointerEvent(type,options));
+        return {id:g.id,x:g.screenPx.x,y:g.screenPx.y};
+    })()`);
     await sleep(1000);
     assert.equal(await evaluate('modalState'), 'open');
     assert.equal(await evaluate('currentOpenGiftId'), gift.id);
