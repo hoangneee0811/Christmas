@@ -6,6 +6,7 @@ from urllib.request import urlopen
 import argparse
 import fnmatch
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -37,8 +38,8 @@ def local_path(value, base=ROOT):
     if url.scheme or url.netloc or not url.path:
         return None
     path = unquote(url.path)
-    target = ((ROOT if path.startswith('/') else base) / path.lstrip('/')).resolve()
-    if not target.is_relative_to(ROOT):
+    target = Path(os.path.abspath((ROOT if path.startswith('/') else base) / path.lstrip('/')))
+    if not target.is_relative_to(ROOT) or not target.resolve().is_relative_to(ROOT):
         raise ValueError(f'Đường dẫn ra ngoài dự án: {value}')
     # So từng thành phần bằng danh sách tên thật, kể cả khi chạy trên Windows.
     current = ROOT
