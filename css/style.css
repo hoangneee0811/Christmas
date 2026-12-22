@@ -9,51 +9,96 @@ body {
     display: none;
 }
 
-/* UI */
+/* Hướng dẫn cử chỉ và trạng thái camera */
 #ui-container {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    background: rgba(0, 15, 5, 0.7);
-    backdrop-filter: blur(15px);
-    padding: 25px;
-    border-radius: 20px;
-    border: 1px solid rgba(0, 255, 100, 0.15);
-    color: white;
-    width: 280px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-    z-index: 10;
+    position: fixed;
+    top: 18px;
+    left: 18px;
+    width: min(326px, calc(100vw - 36px));
+    box-sizing: border-box;
+    background: rgba(4, 26, 21, .94);
+    border: 1px solid #265847;
+    border-radius: 18px;
+    color: #f8fff9;
+    box-shadow: 0 10px 40px #0006;
+    /* Giữ hướng dẫn phía trên bong bóng gợi ý quà. */
+    z-index: 10001;
+    max-height: calc(100dvh - 36px);
+    overflow-y: auto;
 }
 
-h2 {
-    margin: 0 0 15px 0;
-    font-size: 22px;
-    color: #ffeb3b;
-    text-shadow: 0 0 10px #ffeb3b;
-    text-align: center;
+#ui-container:has(#gesture-guide[open]) { pointer-events: auto; }
+
+#gesture-guide summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    font: 800 19px 'Nunito', sans-serif;
+    color: #ffe29a;
+    cursor: pointer;
+    pointer-events: auto;
+    list-style: none;
 }
+
+#gesture-guide summary::-webkit-details-marker { display: none; }
+.guide-chevron { margin-left: auto; }
+#gesture-guide[open] .guide-chevron { transform: rotate(180deg); }
 
 .instructions {
+    padding: 0 18px;
     font-size: 13px;
-    color: #ddd;
-    line-height: 1.7;
+    color: #d2e4dc;
+    line-height: 1.45;
 }
 
-.highlight {
-    color: #ff3333;
-    font-weight: bold;
-    background: rgba(255, 51, 51, 0.1);
-    padding: 2px 5px;
-    border-radius: 4px;
+.instructions p { margin: 0 0 8px; }
+.instructions strong { color: #81edc0; }
+.guide-step {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid #ffffff1c;
+    padding: 12px 0;
 }
 
+.guide-step b {
+    display: block;
+    color: #fffaf0;
+    font-size: 15px;
+    margin-bottom: 3px;
+}
+
+.guide-step svg {
+    width: 64px;
+    stroke: #91edcc;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    fill: none;
+}
+
+.guide-hand { fill: #154c40; }
+.guide-arrow { stroke: #ffda76; stroke-width: 2.6; }
+.guide-step circle { fill: #ffda76; stroke: none; }
+.guide-step img { width: 64px; height: 60px; object-fit: cover; }
+#debug-instruction-line { display: block; margin-bottom: 10px; }
 .status {
-    margin-top: 15px;
+    padding: 11px 15px;
+    border-top: 1px solid #ffffff1c;
     font-size: 12px;
-    color: #00ff88;
-    font-style: italic;
+    color: #81edc0;
     text-align: center;
     font-weight: bold;
+}
+
+@media (max-width: 760px), (max-height: 510px) {
+    #ui-container { top: 10px; left: 10px; width: min(310px, calc(100vw - 20px)); }
+    #gesture-guide summary { padding: 8px 14px; font-size: 17px; }
+    .instructions { max-height: calc(100dvh - 150px); overflow: auto; pointer-events: auto; }
+    .guide-step { padding: 8px 0; }
+    .status { padding: 8px; }
 }
 
 #canvas-container {

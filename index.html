@@ -34,17 +34,44 @@
 <body>
 
     <div id="ui-container">
-        <h2>🎄 Grand Galaxy Tree</h2>
-        <div class="instructions">
-            ✨ <b>120.000 hạt</b> ánh sáng.<br>
-            🖼️ <b>5 ảnh</b> đa dạng & phân bố đều.<br>
-            🔔 <b>Chuông</b> & 🎅 <b>Santa</b>.<br>
-            ❄️ <b>Tuyết rơi</b> (hạt tròn mềm).<br><br>
-            Sử dụng <b>MỘT</b> bàn tay:<br>
-            ❄️ <span class="highlight">ZOOM:</span> Chụm ngón tay cái & trỏ.<br>
-            ❄️ <span class="highlight">XOAY:</span> Di chuyển cả bàn tay.<br><br>
-            🎁 <b>Bấm vào hộp quà để mở thiệp. Bấm ra ngoài để đóng.</b><span id="debug-instruction-line"><br>🔍 <b>Phím H:</b> Bật/tắt vòng chẩn đoán chọn quà.</span>
-        </div>
+        <details id="gesture-guide" open>
+            <summary>
+                <svg viewBox="0 0 32 36" width="28" height="32" aria-hidden="true">
+                    <path fill="#57dca3" d="M16 6 6 18h5L3 27h26l-8-9h5Z"/>
+                    <path fill="#ffda76" d="m16 0 1.6 3 3.4.5L18.5 6l.6 3.5L16 8l-3.1 1.5.6-3.5L11 3.5l3.4-.5ZM14 28h4v5h-4z"/>
+                    <circle cx="14" cy="15" r="1.6" fill="#fff"/><circle cx="20" cy="22" r="2" fill="#ef5050"/>
+                </svg>
+                <span>Hướng dẫn sử dụng</span>
+                <svg class="guide-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/>
+                </svg>
+            </summary>
+            <div class="instructions">
+                <p>Đưa <strong>một bàn tay</strong> vào khung camera.</p>
+                <div class="guide-step">
+                    <svg viewBox="0 0 72 72" aria-hidden="true">
+                        <path class="guide-hand" d="M52 62H32c-3-8-15-10-18-18-2-5 1-9 6-7l13 6c4-3 4-9 0-13l-12-9c-5-4-1-11 5-8l16 10 10 11c7 9 6 18 0 28Z"/>
+                        <path d="M42 24 31 21m18 10-13-3m3 12q8-7 13 0M33 43l8 4"/>
+                        <path class="guide-arrow" d="M13 16v22m-4-17 4-5 4 5M9 33l4 5 4-5"/>
+                        <circle cx="23" cy="17" r="3"/><circle cx="19" cy="41" r="3"/>
+                    </svg>
+                    <div><b>Phóng to &amp; thu nhỏ</b>Tách ngón cái và ngón trỏ để phóng to. Chụm lại để thu nhỏ.</div>
+                </div>
+                <div class="guide-step">
+                    <svg viewBox="0 0 72 72" aria-hidden="true">
+                        <path class="guide-hand" d="M30 63c-1-9-10-11-15-23-2-5 3-8 6-5l7 8-6-24c-1-5 5-7 7-2l5 16-2-22c0-5 7-5 7 0l1 21 3-18c1-5 7-4 7 1l-3 20 5-12c2-5 8-2 6 3l-5 19c-1 8-6 10-6 18Z"/>
+                        <path d="M28 43q10 1 11 10"/>
+                        <path class="guide-arrow" d="M17 25H3l5-5m-5 5 5 5m49 10h13l-5-5m5 5-5 5"/>
+                    </svg>
+                    <div><b>Xoay cây thông</b>Di chuyển cả bàn tay sang trái hoặc phải. Đưa tay lên, xuống để nghiêng cây.</div>
+                </div>
+                <div class="guide-step">
+                    <img src="assets/gift_closed_1.png" alt="">
+                    <div><b>Mở thiệp</b>Chạm hoặc bấm vào hộp quà. Bấm ra ngoài thiệp để đóng.</div>
+                </div>
+                <small id="debug-instruction-line">Phím H bật/tắt vùng chọn quà.</small>
+            </div>
+        </details>
         <div id="statusText" class="status">⏳ Đang trang trí cây thông...</div>
     </div>
 

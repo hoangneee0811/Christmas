@@ -1,3 +1,8 @@
+// Chừa chỗ cho cây trên màn hình nhỏ. Chạm tiêu đề để xem hướng dẫn.
+if (window.matchMedia('(max-width: 760px), (max-height: 510px)').matches) {
+    document.getElementById('gesture-guide').open = false;
+}
+
 // Chỉ tạo bảng chẩn đoán khi chạy local hoặc có ?debug=1.
 if (DEBUG_ENABLED) {
     document.body.insertAdjacentHTML('beforeend', `
