@@ -80,6 +80,19 @@ body {
 }
 
 .guide-hand { fill: #154c40; }
+.rotation-guide { grid-template-columns: 1fr; gap: 8px; }
+.rotation-poses { display: flex; gap: 6px; }
+.rotation-poses figure { flex: 1; margin: 0; text-align: center; }
+.rotation-poses svg {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #38715f;
+    border-radius: 8px;
+    background: linear-gradient(90deg, transparent 49%, #ffffff20 49% 51%, transparent 51%);
+}
+.rotation-poses figcaption { color: #ffda76; font-size: 12px; font-weight: 700; margin-top: 3px; }
+.rotation-poses figure:nth-child(2) figcaption { color: #91edcc; }
 .guide-arrow { stroke: #ffda76; stroke-width: 2.6; }
 .guide-step circle { fill: #ffda76; stroke: none; }
 .guide-step img { width: 64px; height: 60px; object-fit: cover; }

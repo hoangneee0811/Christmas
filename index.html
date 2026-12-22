@@ -57,13 +57,33 @@
                     </svg>
                     <div><b>Phóng to &amp; thu nhỏ</b>Tách ngón cái và ngón trỏ để phóng to. Chụm lại để thu nhỏ.</div>
                 </div>
-                <div class="guide-step">
-                    <svg viewBox="0 0 72 72" aria-hidden="true">
-                        <path class="guide-hand" d="M30 63c-1-9-10-11-15-23-2-5 3-8 6-5l7 8-6-24c-1-5 5-7 7-2l5 16-2-22c0-5 7-5 7 0l1 21 3-18c1-5 7-4 7 1l-3 20 5-12c2-5 8-2 6 3l-5 19c-1 8-6 10-6 18Z"/>
-                        <path d="M28 43q10 1 11 10"/>
-                        <path class="guide-arrow" d="M17 25H3l5-5m-5 5 5 5m49 10h13l-5-5m5 5-5 5"/>
+                <div class="guide-step rotation-guide">
+                    <div><b>Xoay cây thông</b>Hướng lòng bàn tay về camera. Đưa tay lệch sang một bên và <strong>giữ ở đó</strong> để cây xoay.</div>
+                    <div class="rotation-poses">
+                        <figure>
+                        <svg viewBox="0 0 100 60" aria-hidden="true">
+                            <g id="rotation-palm" transform="scale(.76)">
+                            <path class="guide-hand" d="M30 63c-1-9-10-11-15-23-2-5 3-8 6-5l7 8-6-24c-1-5 5-7 7-2l5 16-2-22c0-5 7-5 7 0l1 21 3-18c1-5 7-4 7 1l-3 20 5-12c2-5 8-2 6 3l-5 19c-1 8-6 10-6 18Z"/>
+                            <path d="M28 43q10 1 11 10"/>
+                            </g>
+                            <path class="guide-arrow" d="M77 30H54l6-6m-6 6 6 6"/>
                     </svg>
-                    <div><b>Xoay cây thông</b>Di chuyển cả bàn tay sang trái hoặc phải. Đưa tay lên, xuống để nghiêng cây.</div>
+                    <figcaption>Xoay trái</figcaption></figure>
+                    <figure>
+                        <svg viewBox="0 0 100 60" aria-hidden="true">
+                            <use href="#rotation-palm" x="22"/>
+                        </svg>
+                        <figcaption>Ở giữa</figcaption>
+                    </figure>
+                    <figure>
+                        <svg viewBox="0 0 100 60" aria-hidden="true">
+                            <use href="#rotation-palm" x="44"/>
+                            <path class="guide-arrow" d="M23 30H46l-6-6m6 6-6 6"/>
+                        </svg>
+                        <figcaption>Xoay phải</figcaption>
+                    </figure>
+                    </div>
+                    <div>Đưa tay về giữa để cây tự xoay chậm. Nâng hoặc hạ tay để nghiêng cây.</div>
                 </div>
                 <div class="guide-step">
                     <img src="assets/gift_closed_1.png" alt="">
