@@ -46,8 +46,31 @@ const previewCtx = previewCanvas.getContext('2d');
 const previewZoom = document.getElementById('preview-zoom');
 const togglePreviewBtn = document.getElementById('toggle-preview-btn');
 
+const previewVideo = document.getElementById('preview-video');
+
+// Dùng chung stream, để trình duyệt phát hình độc lập với nhịp nhận diện.
+function syncPreviewVideo() {
+    videoElement.removeEventListener('loadeddata', syncPreviewVideo);
+    if (!cameraEnabled || previewContainer.classList.contains('minimized') ||
+        previewContainer.hidden || previewContainer.style.display === 'none') {
+        previewVideo.pause();
+        previewVideo.srcObject = null;
+        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        return;
+    }
+    if (!videoElement.srcObject) {
+        videoElement.addEventListener('loadeddata', syncPreviewVideo, { once: true });
+        return;
+    }
+    previewVideo.srcObject = videoElement.srcObject;
+    previewVideo.play().catch(err => {
+        if (err.name !== 'AbortError') console.warn('Không phát được video xem trước:', err);
+    });
+}
+
 togglePreviewBtn.addEventListener('click', () => {
     previewContainer.classList.toggle('minimized');
+    syncPreviewVideo();
 });
 
 // Bộ lọc EMA làm mượt tín hiệu theo thời gian (EMA_TAU)

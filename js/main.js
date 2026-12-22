@@ -1,7 +1,15 @@
+function updatePointScale() {
+    const ps = (RENDER_PR / (window.devicePixelRatio || 1)) * Math.max(0.35, treeContainer.scale.x);
+    particleMaterial.uniforms.uPointScale.value = ps;
+    starParticleMaterial.uniforms.uPointScale.value = ps;
+}
+
 function animate() {
     requestAnimationFrame(animate);
     const animStartNow = performance.now();
     const delta = Math.min(clock.getDelta(), 0.1);
+    // Cập nhật cây độc lập với tốc độ hiển thị ảnh đã nhận diện.
+    updateHandFrame(animStartNow);
     const pointerLiveNow = isPointerLive(animStartNow);
 
     let currentRotSpeedDeg = 0;
@@ -57,7 +65,7 @@ function animate() {
         if (!giftModalActive) {
             handRotDelta = targetRotY * 2.4 * delta * giftSpinMult;
             treeContainer.rotation.y += handRotDelta;
-            treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * (1 - Math.exp(-delta / SMOOTH_TAU_ROT));
+            treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * (1 - Math.exp(-delta / (isHandVisible ? 0.032 : SMOOTH_TAU_ROT)));
 
             // Tự động đưa targetScale về 1.0 khi không thấy tay liên tục > SCALE_RESET_DELAY (1.5s)
             if (!isZoomFrozen && noHandStartTime !== null && (performance.now() - noHandStartTime) >= SCALE_RESET_DELAY * 1000) {
@@ -67,7 +75,7 @@ function animate() {
             }
 
             // (c) Zoom mượt về targetScale theo thời gian
-            currentScale += (targetScale - currentScale) * (1 - Math.exp(-delta / SMOOTH_TAU_SCALE));
+            currentScale += (targetScale - currentScale) * (1 - Math.exp(-delta / (isHandVisible ? 0.022 : SMOOTH_TAU_SCALE)));
             treeContainer.scale.set(currentScale, currentScale, currentScale);
         }
 
@@ -79,16 +87,14 @@ function animate() {
         updateGiftSparks(delta);
     } else {
         treeContainer.rotation.y += 0.09 * delta;
-        currentScale += (targetScale - currentScale) * (1 - Math.exp(-delta / SMOOTH_TAU_SCALE));
+        currentScale += (targetScale - currentScale) * (1 - Math.exp(-delta / (isHandVisible ? 0.022 : SMOOTH_TAU_SCALE)));
         treeContainer.scale.set(currentScale, currentScale, currentScale);
-        treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * (1 - Math.exp(-delta / SMOOTH_TAU_ROT));
+        treeContainer.rotation.x += (targetRotX - treeContainer.rotation.x) * (1 - Math.exp(-delta / (isHandVisible ? 0.032 : SMOOTH_TAU_ROT)));
         treeContainer.rotation.y += targetRotY * 2.4 * delta;
     }
 
     // Cập nhật kích thước hạt theo zoom và pixel ratio (chống cháy trắng khi thu nhỏ)
-    const ps = (RENDER_PR / (window.devicePixelRatio || 1)) * Math.max(0.35, treeContainer.scale.x);
-    particleMaterial.uniforms.uPointScale.value = ps;
-    starParticleMaterial.uniforms.uPointScale.value = ps;
+    updatePointScale();
 
     animateSnow();
     animateSanta(delta);
@@ -164,6 +170,9 @@ function animate() {
                 `JS (no render): ${avgJs.toFixed(2)}ms | render CPU: ${avgRen.toFixed(2)}ms\n` +
                 `calls: ${infoR.calls} | pts: ${infoR.points} | tri: ${infoR.triangles} | tex: ${infoM.textures}\n` +
                 `${handLine}\n` +
+                `Preview: ${overlayVisible ? "dong bo" : "video live"} | loc: ${USE_ONE_EURO ? 'OneEuro' : 'EMA'}\n` +
+                `Input: ${HAND_INPUT_W}x${HAND_INPUT_H}\n` +
+                `Relief: ${reliefInferMs === null ? 'chua' : 'da ap dung (infer ' + reliefInferMs.toFixed(1) + ' ms)'}\n` +
                 `Fallback: ${fbText}\n` +
                 `hand infer: ${avgInfer.toFixed(1)}ms | nhan: ${handHz}Hz | age: ${sampleAge >= 0 ? sampleAge + 'ms' : 'n/a'}\n` +
                 `thay tay: ${isHandVisible ? 'CO' : 'KHONG'} | ptrLive: ${pointerLiveNow ? 'CO' : 'KHONG'}\n` +
@@ -193,7 +202,7 @@ if (USE_GIFTS) {
 
 animate();
 
-window.addEventListener('resize', () => {
+function resizeScene() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -207,7 +216,9 @@ window.addEventListener('resize', () => {
         }
     }
     updateSantaSize();
-});
+    updatePointScale();
+}
+window.addEventListener('resize', resizeScene);
 
 // Khởi động nhận diện tay sau khi toàn bộ các module đã nạp
 if (!isHandsDisabledByUrl) {

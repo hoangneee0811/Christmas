@@ -125,9 +125,23 @@ const MAX_DUTY = 0.3;             // Giới hạn tỉ lệ chiếm dụng luồ
 // Thời gian làm mượt góc xoay.
 const SMOOTH_TAU_ROT = 0.12;
 // Thời gian làm mượt zoom.
-const SMOOTH_TAU_SCALE = 0.10;
+const SMOOTH_TAU_SCALE = 0.045;
 // Thời gian lọc nhiễu tín hiệu tay.
 const EMA_TAU = 0.06;
+// Đặt false để quay lại bộ lọc EMA.
+const USE_ONE_EURO = true;
+// Lọc vị trí lòng bàn tay theo tốc độ di chuyển.
+const ONE_EURO_PALM = { minCutoff: 1.2, beta: 4.0 };
+// Tăng độ nhạy khi thay đổi khoảng cách chụm.
+const ONE_EURO_DIST = { minCutoff: 1.5, beta: 28.0 };
+// Trần gửi khung cho worker khi không ghi đè bằng rate.
+const HAND_RATE_HZ_WORKER = 60;
+// Chiều rộng ảnh đưa vào worker.
+const HAND_INPUT_W = getParam('hin') === '192' ? 192 : 256;
+// Giữ tỉ lệ 4:3 của camera.
+const HAND_INPUT_H = HAND_INPUT_W * 3 / 4;
+// Đánh giá tải GPU một lần trong vòng đời trang.
+const TRACKING_GPU_RELIEF = true;
 // Thời gian làm mượt vị trí bong bóng.
 const BUBBLE_TAU = 0.04;
 // Độ phức tạp của mô hình legacy.

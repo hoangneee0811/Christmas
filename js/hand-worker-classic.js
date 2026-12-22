@@ -1,10 +1,5 @@
-// Biến thể classic cho tasks-vision 0.10.14 khi bộ nạp WASM cần importScripts.
-// Bản vision_bundle.cjs đã xác minh chỉ xuất API qua exports, không cần require.
-self.exports = {};
-importScripts('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.cjs');
-const { HandLandmarker, FilesetResolver } = self.exports;
-delete self.exports;
-
+// Worker cổ điển cho phép bộ nạp WASM gọi importScripts.
+// Dùng import động để tải cùng bản .mjs với worker module.
 let landmarker = null;
 
 self.onmessage = async (e) => {
@@ -13,6 +8,9 @@ self.onmessage = async (e) => {
 
     if (m.type === 'init') {
         try {
+            const { HandLandmarker, FilesetResolver } = await import(
+                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'
+            );
             const fileset = await FilesetResolver.forVisionTasks(m.wasmUrl);
             landmarker = await HandLandmarker.createFromOptions(fileset, {
                 baseOptions: {

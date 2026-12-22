@@ -90,7 +90,8 @@ async function createHandTracker(options) {
                 lastDetect = now;
                 try {
                     const t0 = performance.now();
-                    const r = handLandmarker.detectForVideo(video, t0);
+                    const image = options.onCapture?.(t0) ?? video;
+                    const r = handLandmarker.detectForVideo(image, t0);
                     const inferMs = performance.now() - t0;
 
                     if (warmupLeft > 0) {
@@ -106,6 +107,7 @@ async function createHandTracker(options) {
                         onResult({
                             multiHandLandmarks: landmarks,
                             image: video,
+                            ts: t0,
                             inferMs: inferMs,
                             avgInferMs: medianInferMs,
                             interval: currentInterval
@@ -133,8 +135,8 @@ async function createHandTracker(options) {
     async function start() {
         const stream = await navigator.mediaDevices.getUserMedia({
             video: {
-                width: { ideal: 480 },
-                height: { ideal: 360 },
+                width: { ideal: 320 },
+                height: { ideal: 240 },
                 facingMode: 'user',
                 frameRate: { ideal: 30 }
             },
@@ -188,7 +190,7 @@ async function createHandTracker(options) {
 async function createWorkerHandTracker(options) {
     const video = options.video;
     const onResult = options.onResult;
-    const getRateHz = options.getRateHz || (() => 30);
+    const getRateHz = options.getRateHz || (() => HAND_RATE_HZ_WORKER);
     const onSend = options.onSend || null;
 
     const supported = (
@@ -204,7 +206,9 @@ async function createWorkerHandTracker(options) {
     let workerReady = false;
     let workerBusy = false;
     let running = false;
-    let lastSend = 0;
+    let lastSend = -Infinity;
+    let lastVideoTime = -1;
+    let generation = 0;
     let warmupLeft = 3;
     let inferSamples = [];
     let avgInferMs = 0;
@@ -237,7 +241,10 @@ async function createWorkerHandTracker(options) {
                     return;
                 }
                 if (m.type === 'result') {
+                    if (!running || m.ts !== lastSend) return;
                     workerBusy = false;
+                    // Nếu đã có ảnh mới trong lúc chờ kết quả, gửi ngay.
+                    sendLatestFrame();
                     const inferMs = Number.isFinite(m.inferMs) ? m.inferMs : 0;
                     if (warmupLeft > 0) {
                         warmupLeft--;
@@ -250,6 +257,7 @@ async function createWorkerHandTracker(options) {
                         onResult({
                             multiHandLandmarks: m.lm ? [m.lm] : [],
                             image: video,
+                            ts: m.ts,
                             inferMs: inferMs,
                             avgInferMs: avgInferMs,
                             interval: currentInterval
@@ -299,39 +307,46 @@ async function createWorkerHandTracker(options) {
         }
     }
 
-    async function step() {
+    function step() {
+        if (!running) return;
+        sendLatestFrame();
+        scheduleNext();
+    }
+
+    async function sendLatestFrame() {
         if (!running) return;
         const now = performance.now();
         const rate = Math.max(1, getRateHz());
         currentInterval = 1000 / rate;
-        if (!workerBusy && video && video.readyState >= 2 && (now - lastSend >= currentInterval)) {
+        if (!workerBusy && video && video.readyState >= 2 && video.currentTime !== lastVideoTime && (now - lastSend >= currentInterval)) {
             workerBusy = true;
             lastSend = now;
+            lastVideoTime = video.currentTime;
+            const session = generation;
             try {
-                const bitmap = await createImageBitmap(video, {
-                    resizeWidth: 320,
-                    resizeHeight: 240,
+                const image = options.onCapture?.(now) ?? video;
+                const bitmap = await createImageBitmap(image, {
+                    resizeWidth: HAND_INPUT_W,
+                    resizeHeight: HAND_INPUT_H,
                     resizeQuality: 'low'
                 });
-                if (!running) {
+                if (!running || session !== generation) {
                     bitmap.close();
-                    workerBusy = false;
                     return;
                 }
                 if (typeof onSend === 'function') onSend(now);
                 worker.postMessage({ type: 'frame', bitmap: bitmap, ts: now }, [bitmap]);
             } catch (err) {
-                workerBusy = false;
+                if (session === generation) workerBusy = false;
             }
         }
-        scheduleNext();
     }
 
     async function start() {
         const stream = await navigator.mediaDevices.getUserMedia({
             video: {
-                width: { ideal: 480 },
-                height: { ideal: 360 },
+                width: { ideal: 320 },
+                height: { ideal: 240 },
                 facingMode: 'user',
                 frameRate: { ideal: 30 }
             },
@@ -343,11 +358,13 @@ async function createWorkerHandTracker(options) {
         await video.play();
         running = true;
         workerBusy = false;
-        lastSend = 0;
+        lastSend = -Infinity;
+        lastVideoTime = -1;
         scheduleNext();
     }
 
     function stop() {
+        generation++;
         running = false;
         workerBusy = false;
         if (rvfcId !== null && video && typeof video.cancelVideoFrameCallback === 'function') {

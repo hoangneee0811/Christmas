@@ -84,7 +84,11 @@ h2 {
     }
 }
 
+#preview-video,
 #preview-canvas {
+    position: absolute;
+    inset: 0;
+    background: transparent;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -171,6 +175,7 @@ h2 {
     background: rgba(0, 15, 5, 0.85);
 }
 
+#preview-container.minimized #preview-video,
 #preview-container.minimized #preview-canvas,
 #preview-container.minimized #preview-zoom,
 #preview-container.minimized #toggle-camera-btn {
