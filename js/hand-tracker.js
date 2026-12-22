@@ -284,14 +284,14 @@ async function createWorkerHandTracker(options) {
     }
 
     try {
-        await initializeWorker('js/hand-worker.js', { type: 'module' });
+        await initializeWorker('js/hand-worker.js?v=cam3', { type: 'module' });
     } catch (err) {
         const message = String((err && err.message) || err);
         if (!/importScripts|module scripts|ES module/i.test(message)) throw err;
         console.warn('[HandTracker] module worker thất bại, thử classic:', err);
         if (typeof options.onFallback === 'function') options.onFallback(`worker module: ${message}`);
         // Chỉ thử một biến thể classic đã xác minh từ gói 0.10.14.
-        await initializeWorker('js/hand-worker-classic.js');
+        await initializeWorker('js/hand-worker-classic.js?v=cam3');
     }
 
     window.addEventListener('pagehide', () => {

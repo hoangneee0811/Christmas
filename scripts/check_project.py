@@ -30,7 +30,7 @@ class References(HTMLParser):
         if value:
             self.paths.append(value)
             if tag == 'script' and not urlsplit(value).scheme:
-                self.scripts.append(value)
+                self.scripts.append(urlsplit(value).path)
 
 
 def local_path(value, base=ROOT):

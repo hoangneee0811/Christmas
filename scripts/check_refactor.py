@@ -22,7 +22,7 @@ class Source(HTMLParser):
         if tag == 'script':
             if 'src' in attrs:
                 if not attrs['src'].startswith('http'):
-                    self.scripts.append(attrs['src'])
+                    self.scripts.append(attrs['src'].split('?', 1)[0])
             elif attrs.get('type', '') in ('', 'text/javascript'):
                 self.active = 'js'
 
