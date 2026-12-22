@@ -1385,11 +1385,12 @@ function setupModalEventListeners() {
                 closeGift('backdrop');
             }
         };
-        modalOverlay.addEventListener('click', handleOverlayClick);
-        modalOverlay.addEventListener('pointerup', handleOverlayClick);
+        // Chỉ lần chạm mới trên nền mới đóng thiệp. Lần nhấc tay và click
+        // sau khi chạm hộp quà có thể rơi vào lớp nền vừa xuất hiện.
+        modalOverlay.addEventListener('pointerdown', handleOverlayClick);
     }
 
-    // Nút đóng ×: gắn cả 'click' và 'pointerup' kèm stopPropagation & preventDefault
+    // Nút × vẫn nhận thao tác từ bàn phím và trình đọc màn hình.
     const giftCloseBtn = document.getElementById('gift-card-close');
     if (giftCloseBtn && !giftCloseBtn._hasListeners) {
         giftCloseBtn._hasListeners = true;
@@ -1398,8 +1399,10 @@ function setupModalEventListeners() {
             e.stopPropagation();
             closeGift('button_close');
         };
-        giftCloseBtn.addEventListener('click', handleCloseBtn);
-        giftCloseBtn.addEventListener('pointerup', handleCloseBtn);
+        giftCloseBtn.addEventListener('pointerdown', handleCloseBtn);
+        giftCloseBtn.addEventListener('click', (e) => {
+            if (e.detail === 0) handleCloseBtn(e);
+        });
     }
 
     const giftCardEl = document.getElementById('gift-card');
