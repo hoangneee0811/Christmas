@@ -1,5 +1,5 @@
 // Chừa chỗ cho cây trên màn hình nhỏ. Chạm tiêu đề để xem hướng dẫn.
-if (window.matchMedia('(max-width: 760px), (max-height: 510px)').matches) {
+if (window.matchMedia('(max-width: 1024px), (max-height: 600px)').matches) {
     document.getElementById('gesture-guide').open = false;
 }
 

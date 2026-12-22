@@ -23,11 +23,10 @@ body {
     box-shadow: 0 10px 40px #0006;
     /* Giữ hướng dẫn phía trên bong bóng gợi ý quà. */
     z-index: 10001;
-    max-height: calc(100dvh - 36px);
     overflow-y: auto;
 }
 
-#ui-container:has(#gesture-guide[open]) { pointer-events: auto; }
+#gesture-guide[open] { pointer-events: auto; }
 
 #gesture-guide summary {
     display: flex;
@@ -106,10 +105,9 @@ body {
     font-weight: bold;
 }
 
-@media (max-width: 760px), (max-height: 510px) {
-    #ui-container { top: 10px; left: 10px; width: min(310px, calc(100vw - 20px)); }
+@media (max-width: 1024px), (max-height: 600px) {
+    #ui-container { width: min(310px, calc(100vw - 20px)); }
     #gesture-guide summary { padding: 8px 14px; font-size: 17px; }
-    .instructions { max-height: calc(100dvh - 150px); overflow: auto; pointer-events: auto; }
     .guide-step { padding: 8px 0; }
     .status { padding: 8px; }
 }
@@ -135,11 +133,47 @@ body {
     transition: border-color 0.3s;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) {
     #preview-container {
         width: 130px;
         height: 98px;
     }
+}
+
+/* Chừa vùng tai thỏ và thanh điều hướng khi xoay màn hình. */
+:root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+}
+#ui-container {
+    top: max(18px, var(--safe-top));
+    left: max(18px, var(--safe-left));
+    max-width: calc(100vw - 36px - var(--safe-left) - var(--safe-right));
+    max-height: calc(100vh - 36px - var(--safe-top) - var(--safe-bottom));
+    max-height: calc(100dvh - 36px - var(--safe-top) - var(--safe-bottom));
+    overscroll-behavior: contain;
+}
+#gesture-guide summary {
+    position: sticky;
+    top: 0;
+    background: #041a15;
+}
+#preview-container {
+    right: max(20px, var(--safe-right));
+    bottom: max(20px, var(--safe-bottom));
+}
+@media (max-width: 510px) {
+    #ui-container {
+        max-height: calc(100vh - 150px - var(--safe-top) - var(--safe-bottom));
+        max-height: calc(100dvh - 150px - var(--safe-top) - var(--safe-bottom));
+    }
+}
+@media (pointer: coarse) {
+    #preview-container:not(.minimized) #toggle-preview-btn, #preview-container #toggle-camera-btn,
+    #preview-container.minimized { width: 44px; height: 44px; font-size: 17px; }
+    #preview-container #toggle-camera-btn { right: 55px; }
 }
 
 #preview-video,
