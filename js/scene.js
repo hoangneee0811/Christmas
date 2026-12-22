@@ -1,7 +1,8 @@
 // --- 1. SETUP THREE.JS ---
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x010103, 0.015);
+const TREE_FOG_DENSITY = 0.015;
+scene.fog = new THREE.FogExp2(0x010103, TREE_FOG_DENSITY);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.z = 50;
@@ -395,7 +396,7 @@ treeContainer.add(decorGroup);
 imageUrls.forEach((url, index) => {
     textureLoader.load(url, (texture) => {
         const imgGeo = new THREE.PlaneGeometry(4, 6);
-        const imgMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+        const imgMat = new THREE.MeshBasicMaterial({ map: texture, fog: false, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
         const imgMesh = new THREE.Mesh(imgGeo, imgMat);
 
         // --- LOGIC PHÂN BỐ VỊ TRÍ MỚI (ĐỀU HƠN) ---
@@ -427,7 +428,7 @@ imageUrls.forEach((url, index) => {
 function addIcons(url, count, size, colorTint) {
     textureLoader.load(url, (texture) => {
         const iconGeo = new THREE.PlaneGeometry(size, size);
-        const iconMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, color: colorTint });
+        const iconMat = new THREE.MeshBasicMaterial({ map: texture, fog: false, transparent: true, side: THREE.DoubleSide, color: colorTint });
         for (let i = 0; i < count; i++) {
             const iconMesh = new THREE.Mesh(iconGeo, iconMat);
             let h = Math.random() * 31 - 15; if (h > 16.5) h = 16.5; // Khống chế y <= 17.5
@@ -444,6 +445,7 @@ function addSpriteDecor(url, count, size) {
     textureLoader.load(url, texture => {
         const material = new THREE.SpriteMaterial({
             map: texture,
+            fog: false,
             transparent: true,
             depthWrite: false,
             opacity: 0.9

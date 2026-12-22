@@ -254,6 +254,7 @@ if (USE_GIFTS) {
         // Sprite hộp quà
         const boxMat = new THREE.SpriteMaterial({
             map: giftClosedTextures[cfg.hop - 1],
+            fog: false,
             transparent: true,
             depthWrite: false
         });
@@ -412,6 +413,9 @@ function fitFrame() {
         camera.updateProjectionMatrix();
         iter++;
     }
+
+    // Camera lùi xa trên màn hình dọc. Giữ độ sương ở tâm cây như khi z = 50.
+    scene.fog.density = TREE_FOG_DENSITY * 50 / camera.position.z;
 
     // Gọi lại hàm tính kích thước Santa khi camera đổi
     if (typeof updateSantaSize === 'function') {
@@ -738,10 +742,10 @@ function updateHover(delta = 0.016) {
                 }
 
                 // Đo kích thước bong bóng ở scale 1 một lần
-                if (!g.bubbleWidth || g.bubbleWidth === 0) {
-                    const rect = g.bubbleEl.getBoundingClientRect();
-                    g.bubbleWidth = rect.width || 150;
-                    g.bubbleHeight = rect.height || 44;
+                if (!g.bubbleWidth || g.bubbleViewport !== window.innerWidth) {
+                    g.bubbleViewport = window.innerWidth;
+                    g.bubbleWidth = g.bubbleEl.offsetWidth || 150;
+                    g.bubbleHeight = g.bubbleEl.offsetHeight || 44;
                 }
 
                 // Hộp đã mở rồi -> không bao giờ hiện bong bóng
@@ -913,7 +917,10 @@ function updateHover(delta = 0.016) {
                             gift.bubbleDiagStatus = 'BB: AN - NAN';
                         } else {
                             gift.bubbleVisible = true;
-                            const tfStr = `translate3d(${Math.round(gift.bubbleCurrentX)}px, ${Math.round(gift.bubbleCurrentY)}px, 0) scale(${s.toFixed(3)})`;
+                            // Giữ cả mép bong bóng trong màn hình khi đổi phía hoặc đổi tỉ lệ.
+                            const pad = 6 + bw * 0.055;
+                            const drawX = Math.max(pad, Math.min(window.innerWidth - bw - pad, gift.bubbleCurrentX));
+                            const tfStr = `translate3d(${Math.round(drawX)}px, ${Math.round(gift.bubbleCurrentY)}px, 0) scale(${s.toFixed(3)})`;
                             if (gift._lastTransform !== tfStr) {
                                 gift.bubbleEl.style.transform = tfStr;
                                 gift._lastTransform = tfStr;

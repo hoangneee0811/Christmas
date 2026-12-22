@@ -126,6 +126,10 @@ function hideToast() {
 }
 function showToast(msg, durationMs = 12000) {
     if (!toastEl || !toastTextEl) return;
+    if (msg === SLOW_HAND_MSG && matchMedia('(max-width: 1100px), (max-height: 500px)').matches) {
+        msg = 'Cử chỉ hơi trễ. Bấm 📷 để dùng cảm ứng.';
+        durationMs = 5000;
+    }
     toastTextEl.textContent = msg;
     toastEl.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
